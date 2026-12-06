@@ -1,0 +1,191 @@
+.forge-select {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field > .forge-select {
+  width: 100%;
+}
+
+.forge-select-trigger,
+.forge-select-editable > input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.forge-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.forge-select-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forge-select-trigger svg,
+.forge-select-toggle svg {
+  color: var(--muted);
+  transition: transform 110ms ease;
+}
+
+.forge-select-trigger .flipped,
+.forge-select-toggle .flipped {
+  transform: rotate(180deg);
+}
+
+.forge-select-trigger[aria-expanded="true"],
+.forge-select-editable:has([aria-expanded="true"]) > input {
+  border-color: var(--lime);
+}
+
+.forge-select-editable {
+  position: relative;
+}
+
+.forge-select-editable > input:not([type]) {
+  padding-inline-end: 44px;
+}
+
+.forge-select-toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.forge-select-validation {
+  display: none;
+}
+
+.forge-select-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+  font-size: .85em;
+}
+
+.forge-select-trigger[aria-invalid="true"] {
+  outline: 1px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.forge-select-menu {
+  position: fixed;
+  inset: auto;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--text) 12%, var(--bg));
+  --forge-select-offset: -3px;
+  animation: forge-select-in 120ms ease-out both;
+}
+
+.forge-select-menu[data-side="top"] {
+  translate: 0 -100%;
+  --forge-select-offset: 3px;
+}
+
+.forge-select-menu[data-open="false"] {
+  pointer-events: none;
+  animation: forge-select-out 110ms ease-in both;
+}
+
+.forge-select-option,
+.forge-select-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.forge-select-option {
+  cursor: pointer;
+}
+
+.forge-select-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--lime) 14%, var(--panel));
+  font-weight: 700;
+}
+
+.forge-select-option[aria-selected="true"] > svg {
+  color: var(--lime);
+}
+
+.forge-select-option[data-active="true"] {
+  box-shadow: inset 0 0 0 1px var(--lime);
+}
+
+@media (hover: hover) {
+  .forge-select-trigger:not(:disabled):hover,
+  .forge-select-option:not([aria-disabled="true"]):hover {
+    background: var(--raised);
+  }
+}
+
+.forge-select-option:not([aria-disabled="true"]):active {
+  background: color-mix(in srgb, var(--lime) 20%, var(--raised));
+}
+
+.forge-select-option[aria-disabled="true"],
+.forge-select-empty {
+  color: var(--muted);
+  cursor: default;
+}
+
+@keyframes forge-select-in {
+  from { opacity: 0; transform: translateY(var(--forge-select-offset)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes forge-select-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(var(--forge-select-offset)); }
+}
+
+@media (max-width: 750px), (pointer: coarse) {
+  .forge-select-trigger,
+  .forge-select-editable > input:not([type]) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-select-menu,
+  .forge-select-menu[data-open="false"],
+  .forge-select-trigger svg,
+  .forge-select-toggle svg {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,3 +1,4 @@
+import CustomSelect, {selectOptions} from './components/CustomSelect'
 import {download} from './services/transport'
 import {cloudEnabled} from './services/supabase'
 import {useEffect,useState} from 'react'
@@ -27,16 +28,16 @@ export default function Settings(){
   <section className="panel page-panel"><h2><Gear size={17}/> Preferencias</h2><form className="form" onSubmit={e=>{e.preventDefault();run(async()=>{await save('settings',draft,store.settings?.[0]||{id:'preferences',revision:0,data:{}});notify('Preferencias guardadas')})}}>
   <div className="form-grid">
    <Field label="Nombre de la aplicación"><input value={draft.appName||''} placeholder="FORGE" maxLength={24} onChange={e=>edit('appName',e.target.value)}/></Field>
-   <Field label="Tema"><select value={draft.theme} onChange={e=>{const key=e.target.value;setDraft(previous=>({...previous,theme:key,accent:themes[key][1]}))}}>{Object.entries(themes).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}</select></Field>
+   <Field label="Tema"><CustomSelect value={draft.theme} onValueChange={next=>{const key=next;setDraft(previous=>({...previous,theme:key,accent:themes[key][1]}))}} options={Object.entries(themes).map(([key,[label]])=>({value:String(key),label:String(label)}))}/></Field>
    <Field label="Color de acento"><input aria-label="Color de acento" type="color" value={draft.accent} onChange={e=>edit('accent',e.target.value)}/></Field>
-   <Field label="Zona horaria"><input required list="zones" value={draft.timezone} onChange={e=>edit('timezone',e.target.value)}/><datalist id="zones">{zones.map(z=><option key={z} value={z}/>)}</datalist></Field>
-   <Field label="Primer día de la semana"><select value={draft.firstDay} onChange={e=>edit('firstDay',e.target.value)}><option>Lunes</option><option>Domingo</option></select></Field>
-   <Field label="Unidad de peso en el panel y progreso"><select value={draft.units} onChange={e=>edit('units',e.target.value)}><option value="kg">Kilogramos</option><option value="lb">Libras</option></select></Field>
+   <Field label="Zona horaria"><CustomSelect editable required value={draft.timezone} onValueChange={next=>edit('timezone',next)} options={selectOptions(zones)}/></Field>
+   <Field label="Primer día de la semana"><CustomSelect value={draft.firstDay} onValueChange={next=>edit('firstDay',next)} options={[{value:"Lunes",label:"Lunes"}, {value:"Domingo",label:"Domingo"}]}/></Field>
+   <Field label="Unidad de peso en el panel y progreso"><CustomSelect value={draft.units} onValueChange={next=>edit('units',next)} options={[{value:"kg",label:"Kilogramos"}, {value:"lb",label:"Libras"}]}/></Field>
    <Field label="Descanso predeterminado (s)"><input type="number" min="0" max="3600" required value={draft.rest} onChange={e=>edit('rest',e.target.valueAsNumber)}/></Field>
    <Field label="Objetivo de entrenos semanales"><input type="number" min="1" max="50" required value={draft.weekly} onChange={e=>edit('weekly',e.target.valueAsNumber)}/></Field>
    <Field label="Umbral de tendencia (%)"><input type="number" min="1" max="50" required value={draft.trendThreshold??5} onChange={e=>edit('trendThreshold',e.target.valueAsNumber)}/></Field>
    <Field label="Sesiones comparables para tendencias"><input type="number" min="3" max="12" required value={draft.trendSamples??3} onChange={e=>edit('trendSamples',e.target.valueAsNumber)}/></Field>
-   <Field label="Fórmula de 1RM"><select value={draft.formula} onChange={e=>edit('formula',e.target.value)}><option>Epley</option><option>Brzycki</option></select></Field>
+   <Field label="Fórmula de 1RM"><CustomSelect value={draft.formula} onValueChange={next=>edit('formula',next)} options={[{value:"Epley",label:"Epley"}, {value:"Brzycki",label:"Brzycki"}]}/></Field>
   </div>
   <div className="theme-options" aria-label="Previsualizaciones de temas">{Object.entries(themes).map(([key,[label,accent,background]])=><button type="button" className="theme-preview" aria-pressed={draft.theme===key} key={key} onClick={()=>setDraft(previous=>({...previous,theme:key,accent}))}><span style={{background,color:accent}}>Aa</span>{label}</button>)}</div>
   <div className="actions">{Object.entries({sounds:'Avisos sonoros',vibration:'Vibración',warmups:'Incluir calentamiento en estadísticas'}).map(([key,label])=><label key={key} className="check chip"><input type="checkbox" checked={Boolean(draft[key])} onChange={e=>edit(key,e.target.checked)}/>{label}</label>)}</div>
