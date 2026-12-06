@@ -1,8 +1,12 @@
-# FORGE 2.0
+# FORGE 2.1
 
 Aplicación privada por invitación para registrar entrenamientos de fuerza y cardio, planificar rutinas, seguir el progreso y comparar marcas entre amigos. La interfaz se sirve en español y la configuración inicial utiliza kg, cm y Europe/Madrid.
 
-Para publicar FORGE, invitar a amigos o trasladar una instalación anterior, consulta [DEPLOYMENT.md](DEPLOYMENT.md).
+## GitHub Pages y Supabase
+
+La instalación web se prepara con [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+En desarrollo, crea `frontend/.env.local` a partir de `frontend/.env.example`, configura la URL y clave publicable de Supabase y ejecuta `npm ci` y `npm run dev` en la carpeta `frontend`.
+Aplica las migraciones y configura Auth antes de iniciar sesión. La modalidad Docker que se describe más abajo conserva el servidor anterior para uso local o reversión. [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Instalación con Docker
 

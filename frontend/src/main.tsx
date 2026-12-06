@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Activity,Bell,CalendarDays,ChartNoAxesCombined,ChevronDown,ChevronRight,ClipboardList,Dumbbell,Flame,House,LogIn,Menu,PanelLeftClose,PanelLeftOpen,Plus,Settings,Target,Trophy,UserRound,WifiOff,X,Zap} from 'lucide-react'
 import {api,ApiError,AppContext,Data,defaults,Field,Modal,Row,Store,uuid} from './core'
 import Dashboard from './Dashboard'
+import {cloudEnabled,supabase} from './services/supabase'
 import './style.css'
 import './forge2.css'
 
@@ -31,6 +32,7 @@ function App(){
  const [catalog,setCatalog]=useState<Data[]>([])
  const [account,setAccount]=useState<Data>({})
  const [auth,setAuth]=useState(false)
+ const [recovery,setRecovery]=useState(false)
  const [menu,setMenu]=useState(false)
  const [collapsed,setCollapsed]=useState(false)
  const [keyboard,setKeyboard]=useState(false)
@@ -73,10 +75,21 @@ function App(){
  const reload=useCallback(async()=>setStore(await api('/state')),[])
  const identify=useCallback(async()=>{
    const value=await api('/account')
-   setAccount(value)
+   setAccount(previous=>{if(previous.userId!==value.userId)setStore({});return value})
    if(value.user)await reload()
    else setStore({})
  },[reload])
+ useEffect(()=>{
+   if(!supabase)return
+   const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{
+     if(event==='PASSWORD_RECOVERY'){setRecovery(true);setAuth(true)}
+     if(event==='SIGNED_OUT'){setAccount({configured:true});setStore({})}
+   })
+   if(location.search.includes('recovery=1'))supabase.auth.getSession().then(result=>{
+     if(result.data.session){setRecovery(true);setAuth(true)}
+   }).catch(()=>{})
+   return()=>subscription.unsubscribe()
+ },[])
  useEffect(()=>{
    Promise.allSettled([identify(),api('/catalog').then(setCatalog)]).then(results=>{
     if(results.some(r=>r.status==='rejected'))notify('No se pudo conectar con FORGE.')
@@ -110,7 +123,7 @@ function App(){
  const section=progressPages.includes(page)?'progreso':trainingPages.includes(page)?'entrenar':profilePages.includes(page)?'perfil':page
  const tabs=section==='progreso'?progressPages:section==='entrenar'&&!id?trainingPages:section==='perfil'&&user?profilePages:[]
  const view=communityPages.includes(page)?<Community page={page} id={id}/>:page==='ejercicios'?<Library/>:page==='entrenar'?<Train id={id}/>:page==='rutinas'?<Routines/>:page==='progreso'||page==='records'?<Progress page={page} id={id}/>:['calendario','evolucion','objetivos'].includes(page)?<Personal page={page}/>:page==='configuracion'?<SettingsPage/>:<Dashboard/>
- return <AppContext.Provider value={{store,exercises,prefs,user,userId:account.userId,go,save,remove,reload,notify,authorize,openWorkout,install,refreshAccount:identify}}>
+ return <AppContext.Provider value={{store,exercises,prefs,user,userId:account.userId,draftOwner:account.uid||account.userId,go,save,remove,reload,notify,authorize,openWorkout,install,refreshAccount:identify}}>
   <div className={'shell forge-shell '+(collapsed?'is-collapsed ':'')+(keyboard?'has-keyboard':'')}>
     {menu&&<button aria-label="Cerrar navegación" className="mobile-backdrop" onClick={()=>setMenu(false)}/>}
     <aside className={'sidebar '+(menu?'expanded':'')}>
@@ -148,7 +161,7 @@ function App(){
   </div>
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
   {toast&&<div className="toast" role="status">{toast}<button className="icon-button" aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={16}/></button></div>}
-  {auth&&<Auth configured={account.configured} enabled={account.setupCode} loaded={loaded} invited={inviteMode} toggleInvite={()=>setInviteMode(p=>!p)} close={()=>setAuth(false)} onDone={async()=>{await identify();setInviteMode(false);setAuth(false);if(invitationCode())go('perfil');notify('Sesión iniciada')}}/>}
+  {auth&&<Auth recovery={recovery} configured={cloudEnabled||account.configured} enabled={account.setupCode} loaded={loaded} invited={inviteMode} toggleInvite={()=>setInviteMode(p=>!p)} close={()=>{setAuth(false);setRecovery(false)}} onDone={async()=>{await identify();setInviteMode(false);setAuth(false);setRecovery(false);if(invitationCode()||location.search.includes('recovery='))go('perfil');notify('Sesión iniciada')}}/>}
   {worker&&page!=='entrenar'&&<div className="offline-indicator"><button className="button secondary" onClick={()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});worker.postMessage('FORGE_UPDATE')}}>Actualizar FORGE</button></div>}
   {page==='configuracion'&&user&&<button className="logout-float button secondary" onClick={logout}><LogIn size={16}/> Cerrar sesión</button>}
  </AppContext.Provider>
@@ -156,23 +169,32 @@ function App(){
 function Nav({label,section,Icon,page,go}:{label:string,section:string,Icon:any,page:string,go:(p:string)=>void}){
  return <a className={'nav-link '+(section===page?'selected':'')} href={'/'+section} title={label} aria-current={page===section?'page':undefined} onClick={e=>{e.preventDefault();go(section)}}><Icon size={18}/><span>{label}</span></a>
 }
-function Auth({configured,enabled,loaded,invited,toggleInvite,close,onDone}:any){
+function Auth({configured,enabled,loaded,invited,toggleInvite,close,onDone,recovery}:any){
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
- return <Modal title={invited?'Crear cuenta con invitación':configured?'Iniciar sesión':'Configurar cuenta privada'} onClose={close}>
+ const [reset,setReset]=useState(false)
+ const [sent,setSent]=useState(false)
+ return <Modal title={recovery?'Elige una nueva contraseña':reset?'Recuperar cuenta':invited?'Crear cuenta con invitación':configured?'Iniciar sesión':'Configurar cuenta privada'} onClose={close}>
   <p className="muted">{configured?'Accede a tus entrenamientos y datos de progreso.':'Crea tu cuenta para guardar tus entrenamientos en el servidor.'}</p>
   {!invited&&!configured&&loaded&&!enabled?<p className="error">El servidor necesita la variable FORGE_SETUP_CODE para habilitar la configuración inicial.</p>:<form className="form" onSubmit={async e=>{
    e.preventDefault();setError('');setBusy(true)
    const values=Object.fromEntries(new FormData(e.currentTarget))
-   try{await api(invited?'/register':configured?'/login':'/setup','POST',values);await onDone()}catch(err){setError(err.message)}finally{setBusy(false)}
+   try{
+    await api(recovery?'/finish-recovery':reset?'/reset-password':invited?'/register':configured?'/login':'/setup','POST',values)
+    if(reset)setSent(true)
+    else await onDone()
+   }catch(err){setError(err.message)}finally{setBusy(false)}
   }}>
-   <Field label="Usuario"><input name="username" required autoComplete="username" maxLength={80}/></Field>
-   <Field label="Contraseña"><input name="password" type="password" required minLength={configured&&!invited?1:12} autoComplete={configured?'current-password':'new-password'}/></Field>
-   {(invited||!configured)&&<Field label={invited?'Código de invitación':'Código de configuración'}><input key={String(invited)} name="code" type="password" defaultValue={invited?invitationCode():''} required autoComplete="off"/></Field>}
+   {!recovery&&(!cloudEnabled||invited)&&<Field label="Usuario"><input name="username" required autoComplete="username" maxLength={80}/></Field>}
+   {cloudEnabled&&!recovery&&<Field label="Correo electrónico"><input name="email" type="email" required autoComplete="email" maxLength={254}/></Field>}
+   {!reset&&<Field label="Contraseña"><input name="password" type="password" required minLength={configured&&!invited&&!recovery?1:12} maxLength={cloudEnabled?72:256} autoComplete={configured&&!invited&&!recovery?'current-password':'new-password'}/></Field>}
+   {(!reset&&!recovery&&(invited||!configured))&&<Field label={invited?'Código de invitación':'Código de configuración'}><input key={String(invited)} name="code" type="password" defaultValue={invited?invitationCode():''} required autoComplete="off"/></Field>}
    {error&&<div className="error" role="alert">{error}</div>}
-   <button className="button primary" disabled={busy}>{configured&&!invited?'Entrar':'Crear cuenta'}</button>
+   {sent&&<p role="status">Si el correo está autorizado y el proveedor permite el envío, recibirás un enlace.</p>}
+   <button className="button primary" disabled={busy||sent}>{recovery?'Guardar contraseña':reset?'Enviar enlace':configured&&!invited?'Entrar':'Crear cuenta'}</button>
   </form>}
-  <button className="text-button" onClick={toggleInvite}>{invited?'Volver al acceso':'Tengo una invitación'}</button>
+  {!reset&&!recovery&&<button className="text-button" onClick={toggleInvite}>{invited?'Volver al acceso':'Tengo una invitación'}</button>}
+  {cloudEnabled&&!invited&&!recovery&&<button className="text-button" onClick={()=>{setReset(!reset);setSent(false);setError('')}}>{reset?'Volver al acceso':'He olvidado mi contraseña'}</button>}
  </Modal>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

@@ -10,3 +10,7 @@ const revision = createHash('sha256').update(html).update(template).update(asset
 await writeFile('dist/sw.js', template
   .replace('__FORGE_REVISION__', revision)
   .replace('["/"] /* FORGE_ASSETS */', JSON.stringify(['/', ...assets, ...publicAssets])))
+
+// Pages serves this document for direct visits to SPA routes. Paths remain rooted at the user site.
+await writeFile('dist/404.html',html)
+await writeFile('dist/.nojekyll','')

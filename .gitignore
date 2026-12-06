@@ -18,3 +18,7 @@ frontend/playwright-report/
 *.key
 .env.*
 !.env.example
+!frontend/.env.example
+supabase/.temp/
+supabase/.branches/
+migration-backups/

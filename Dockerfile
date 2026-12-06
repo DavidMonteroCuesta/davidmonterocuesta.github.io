@@ -4,7 +4,7 @@ WORKDIR /build
 COPY frontend/ .
 RUN --mount=type=secret,id=forge_ca \
     if [ -f /run/secrets/forge_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/forge_ca; fi; \
-    npm ci --no-audit --no-fund && npm run build && rm -rf node_modules /root/.npm
+    npm ci --no-audit --no-fund && VITE_FORGE_BACKEND=legacy npm run build && rm -rf node_modules /root/.npm
 
 FROM python:3.12-slim
 WORKDIR /app

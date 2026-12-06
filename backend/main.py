@@ -468,6 +468,22 @@ def source_download():
         raise HTTPException(404)
     return FileResponse(location,filename='FORGE-2.0.zip',media_type='application/zip')
 
+@app.api_route('/descargas/FORGE-2.1.zip',methods=['GET','HEAD'])
+def source_download_21():
+    location=os.environ.get('FORGE_SOURCE_21_ARCHIVE')
+    if not location or not Path(location).is_file():
+        raise HTTPException(404)
+    return FileResponse(location,filename='FORGE-2.1.zip',media_type='application/zip')
+
+
+@app.api_route('/descargas/SUPABASE_SETUP.md',methods=['GET','HEAD'])
+def source_setup_guide():
+    guide=Path(__file__).resolve().parent.parent/'SUPABASE_SETUP.md'
+    if not os.environ.get('FORGE_SOURCE_21_ARCHIVE') or not guide.is_file():
+        raise HTTPException(404)
+    return FileResponse(guide,filename=guide.name,media_type='text/markdown')
+
+
 from .community import router as community_router
 from .competition import router as competition_router
 app.include_router(community_router)

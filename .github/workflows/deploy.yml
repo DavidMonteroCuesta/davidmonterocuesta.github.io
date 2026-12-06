@@ -1,41 +1,65 @@
-name: Desplegar FORGE
+name: Publicar FORGE en GitHub Pages
 on:
-  workflow_run:
-    workflows: ["Verificar FORGE"]
-    types: [completed]
+  push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: forge-production
+  group: forge-pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: vars.FORGE_DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+  verify:
+    if: github.ref == 'refs/heads/main' && vars.FORGE_PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
-    environment: production
     steps:
-      - name: Actualizar el servidor autorizado
-        shell: bash
-        env:
-          HOST: ${{ vars.FORGE_SSH_HOST }}
-          USERNAME: ${{ vars.FORGE_SSH_USER }}
-          KEY: ${{ secrets.FORGE_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.FORGE_KNOWN_HOSTS }}
-          REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
-          [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          umask 077
-          ssh_dir="$(mktemp -d)"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$KEY" > "$ssh_dir/key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          ssh -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              -- "$USERNAME@$HOST" "cd ~/forge && sh scripts/update.sh $REVISION"
+      - uses: actions/checkout@v4
+      - run: sh supabase/tests/run-postgres.sh
+
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_FORGE_BACKEND: cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: |
+          test -n "$VITE_SUPABASE_URL"
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) exit 1 ;; esac
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          node scripts/verify-pages.mjs
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
