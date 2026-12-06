@@ -1,0 +1,3 @@
+project_id = "forge"
+[functions.forge-register]
+verify_jwt = false

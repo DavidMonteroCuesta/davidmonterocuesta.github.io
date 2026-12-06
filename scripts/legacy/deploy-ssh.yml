@@ -1,0 +1,41 @@
+name: Desplegar FORGE
+on:
+  workflow_run:
+    workflows: ["Verificar FORGE"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.FORGE_DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Actualizar el servidor autorizado
+        shell: bash
+        env:
+          HOST: ${{ vars.FORGE_SSH_HOST }}
+          USERNAME: ${{ vars.FORGE_SSH_USER }}
+          KEY: ${{ secrets.FORGE_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.FORGE_KNOWN_HOSTS }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -- "$USERNAME@$HOST" "cd ~/forge && sh scripts/update.sh $REVISION"

@@ -12,8 +12,8 @@ function openDatabase(){
  }).catch(error=>{databasePromise=undefined;throw error}) as Promise<IDBDatabase>
  return databasePromise
 }
-function storageKey(user:number,workout:string){return user+':'+workout}
-export async function readOperation(user:number,workout:string):Promise<WorkoutOperation|undefined>{
+function storageKey(user:string|number,workout:string){return user+':'+workout}
+export async function readOperation(user:string|number,workout:string):Promise<WorkoutOperation|undefined>{
  const db=await openDatabase()
  return new Promise((resolve,reject)=>{
    const request=db.transaction('pending','readonly').objectStore('pending').get(storageKey(user,workout))
@@ -21,7 +21,7 @@ export async function readOperation(user:number,workout:string):Promise<WorkoutO
    request.onerror=()=>reject(request.error)
  })
 }
-export async function writeOperation(user:number,workout:string,operation:WorkoutOperation|null){
+export async function writeOperation(user:string|number,workout:string,operation:WorkoutOperation|null){
  const db=await openDatabase()
  return new Promise<void>((resolve,reject)=>{
    const transaction=db.transaction('pending','readwrite')
@@ -32,9 +32,9 @@ export async function writeOperation(user:number,workout:string,operation:Workou
    transaction.onabort=transaction.onerror=()=>reject(transaction.error)
  })
 }
-export async function loadOperation(user:number,username:string,workout:string){
+export async function loadOperation(user:string|number,username:string,workout:string){
  const operation=await readOperation(user,workout)
- if(operation)return operation
+ if(operation||typeof user==='string')return operation
  const legacyKey='forge-pending-workout-'+workout
  const legacy=JSON.parse(localStorage.getItem(legacyKey)||'null')
  if(legacy?.owner!==username)return undefined

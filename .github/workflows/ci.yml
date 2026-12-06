@@ -27,9 +27,10 @@ jobs:
       - working-directory: frontend
         run: |
           npm ci
-          npm run build
+          VITE_FORGE_BACKEND=legacy npm run build
           npx playwright install --with-deps chromium
-      - run: tests/e2e.sh
+      - run: sh tests/e2e.sh
+      - run: sh supabase/tests/run-postgres.sh
       - run: |
           docker build -t forge:verification .
           tests/smoke-docker.sh

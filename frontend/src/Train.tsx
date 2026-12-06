@@ -53,7 +53,7 @@ export default function Train({id}: {id?:string}){
  </>
 }
 function WorkoutEditor({initial}:{initial:Row}){
- const {save,remove,store,prefs,go,reload,user,userId,notify}=useApp()
+ const {save,remove,store,prefs,go,reload,user,draftOwner,notify}=useApp()
  const [draft,setDraft]=useState<Data>(initial.data)
  const draftRef=useRef(draft)
  const rev=useRef(initial.revision)
@@ -76,12 +76,12 @@ function WorkoutEditor({initial}:{initial:Row}){
  const {run,busy}=useAction()
  const draftStatus=()=>navigator.onLine?'Pendiente':'Pendiente · sin conexión'
  function persist(entry:WorkoutOperation|null){
-   storage.current=storage.current.catch(()=>{}).then(()=>writeOperation(userId,initial.id,entry))
+   storage.current=storage.current.catch(()=>{}).then(()=>writeOperation(draftOwner,initial.id,entry))
    return storage.current
  }
  useEffect(()=>{
    let active=true
-   loadOperation(userId,user,initial.id).then(entry=>{
+   loadOperation(draftOwner,user,initial.id).then(entry=>{
      if(!active||!entry)return
      if(entry.revision>initial.revision){
        setConflict(true);setStatus('Conflicto de sincronización')
@@ -92,7 +92,7 @@ function WorkoutEditor({initial}:{initial:Row}){
      setDraft(entry.data)
    }).catch(()=>notify('No se pudo leer el borrador local')).finally(()=>{if(active)setReady(true)})
    return()=>{active=false;clearTimeout(retryTimer.current)}
- },[userId,user,initial.id])
+ },[draftOwner,user,initial.id])
  function change(next:Data){
    const entry={id:uuid(),data:next,revision:rev.current}
    operation.current=entry

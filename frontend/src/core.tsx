@@ -17,17 +17,9 @@ export const shift=(day:string,n:number)=>{const d=new Date(day+'T12:00:00Z');d.
 export const num=(n:number,digits=0)=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:digits}).format(n)
 export const fmtTime=(s:number)=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':')
 export const quantity=(value:any)=>value===''||value==null?undefined:Number(value)
-export class ApiError extends Error {constructor(public status:number,message:string){super(message)}}
-export async function api(url:string,method='GET',body?:unknown){
-  const res=await fetch('/api'+url,{method,headers:{'X-Forge-Request':'1',...(body instanceof FormData?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)})
-  if(!res.ok){
-    const value=await res.json().catch(()=>({}))
-    const detail=typeof value.detail==='string'?value.detail:Array.isArray(value.detail)?value.detail.map((e:any)=>e.loc?.slice(-2).join('.')+' '+e.msg).join(' · '):'No se pudo completar la operación'
-    throw new ApiError(res.status,detail)
-  }
-  return res.json()
-}
-export type Context={store:Store,exercises:Data[],prefs:Data,user:string,userId:number,go:(page:string)=>void,save:(kind:string,data:Data,row?:Row,refresh?:boolean,operation?:string)=>Promise<Row>,remove:(kind:string,row:Row)=>Promise<void>,reload:()=>Promise<void>,notify:(text:string)=>void,authorize:()=>boolean,openWorkout:(id:string)=>void, install:any, refreshAccount:()=>Promise<void>}
+export {ApiError} from './services/errors'
+export {api} from './services/transport'
+export type Context={store:Store,exercises:Data[],prefs:Data,user:string,userId:number,draftOwner:string|number,go:(page:string)=>void,save:(kind:string,data:Data,row?:Row,refresh?:boolean,operation?:string)=>Promise<Row>,remove:(kind:string,row:Row)=>Promise<void>,reload:()=>Promise<void>,notify:(text:string)=>void,authorize:()=>boolean,openWorkout:(id:string)=>void, install:any, refreshAccount:()=>Promise<void>}
 export const AppContext=createContext<Context>(null)
 export const useApp=()=>useContext(AppContext)
 export function Empty({icon:Icon=Dumbbell,title,children,action}:{icon?:any,title:string,children?:ReactNode,action?:ReactNode}){
