@@ -1,0 +1,12 @@
+import {readFile, readdir, writeFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+
+const assets = (await readdir('dist/assets')).filter(name => /\.(?:js|css)$/.test(name)).map(name => '/assets/' + name)
+const publicAssets = (await readdir('public')).filter(name => !['sw.js'].includes(name) && !name.endsWith('.txt')).map(name => '/' + name)
+const html = await readFile('dist/index.html')
+const template = await readFile('public/sw.js', 'utf8')
+const publicContent = await Promise.all(publicAssets.map(asset => readFile('dist'+asset)))
+const revision = createHash('sha256').update(html).update(template).update(assets.join()).update(Buffer.concat(publicContent)).digest('hex').slice(0, 12)
+await writeFile('dist/sw.js', template
+  .replace('__FORGE_REVISION__', revision)
+  .replace('["/"] /* FORGE_ASSETS */', JSON.stringify(['/', ...assets, ...publicAssets])))

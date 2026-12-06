@@ -1,0 +1,13 @@
+services:
+  forge:
+    build: .
+    ports:
+      - "${FORGE_BIND:-127.0.0.1}:${FORGE_PORT:-3000}:3000"
+    environment:
+      FORGE_SETUP_CODE: "${FORGE_SETUP_CODE:-}"
+      FORGE_SECURE_COOKIE: "${FORGE_SECURE_COOKIE:-0}"
+    volumes:
+      - forge_data:/app/data
+    restart: unless-stopped
+volumes:
+  forge_data:

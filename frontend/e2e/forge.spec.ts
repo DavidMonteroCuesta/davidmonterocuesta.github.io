@@ -1,0 +1,168 @@
+import {test, expect} from '@playwright/test'
+test('configura una cuenta, registra series, recupera sesión y muestra progreso',async({page,browser})=>{
+ const errors:string[]=[]
+ page.on('pageerror',error=>errors.push(error.message))
+ await page.goto('/')
+ await expect(page.getByRole('heading',{name:'Panel de entrenamiento'})).toBeVisible()
+ await expect(page.getByText('Sin datos en este periodo')).toBeVisible()
+ await page.getByRole('button',{name:'Cuenta privada Acceder a FORGE'}).click()
+ await page.getByLabel('Usuario').fill('Atleta E2E')
+ await page.getByLabel('Contraseña',{exact:true}).fill('clave-e2e-solo-de-prueba')
+ await page.getByLabel('Código de configuración').fill('e2e-setup')
+ await page.getByRole('button',{name:'Crear cuenta'}).click()
+ await expect(page.getByRole('heading',{name:'Hola, Atleta E2E'})).toBeVisible()
+ await page.locator('aside').getByRole('link',{name:'Ejercicios',exact:true}).click()
+ await expect(page.getByText('186 resultados')).toBeVisible()
+ await page.getByRole('searchbox').fill('biceps')
+ await expect(page.getByText('22 resultados')).toBeVisible()
+ await page.getByRole('button',{name:'Crear ejercicio'}).click()
+ await page.getByLabel('Nombre',{exact:true}).fill('Press de prueba E2E')
+ await page.getByLabel('Tipo de medición').selectOption('dumbbell')
+ await page.getByLabel('Icono deportivo').selectOption({label:'Press inclinado'})
+ await page.getByRole('button',{name:'Guardar ejercicio'}).click()
+ await expect(page.getByText('Ejercicio guardado')).toBeVisible()
+ await page.locator('aside').getByRole('link',{name:'Rutinas',exact:true}).click()
+ await page.getByRole('button',{name:'Crear rutina'}).click()
+ await page.getByLabel('Nombre',{exact:true}).fill('Empuje E2E')
+ await page.getByRole('button',{name:'Añadir ejercicio'}).click()
+ await page.getByRole('searchbox').fill('Press de prueba E2E')
+ await page.getByRole('button',{name:/Press de prueba E2E/}).click()
+ await page.getByLabel('Series',{exact:true}).fill('1')
+ await page.getByLabel('Peso (kg)',{exact:true}).fill('30')
+ await page.getByRole('button',{name:'Guardar rutina'}).click()
+ await expect(page.getByRole('heading',{name:'Empuje E2E'})).toBeVisible()
+ await page.getByRole('button',{name:'Iniciar',exact:true}).click()
+ await page.getByRole('button',{name:'Iniciar sesión'}).click()
+ await expect(page.getByRole('heading',{name:'Entrenamiento en curso'})).toBeVisible()
+ await page.getByRole('button',{name:'Completar serie 1'}).click()
+ await expect(page.getByRole('button',{name:'Saltar descanso'})).toBeVisible()
+ await expect(page.getByRole('status').filter({hasText:'Guardado'})).toBeVisible()
+ // A pending edit survives an interrupted connection and is sent after reconnecting.
+ await page.context().setOffline(true)
+ await page.getByLabel('Reps serie 1',{exact:true}).fill('11')
+ await expect(page.getByRole('status').filter({hasText:'Pendiente · sin conexión'})).toBeVisible()
+ await page.context().setOffline(false)
+ await expect(page.getByRole('status').filter({hasText:'Guardado'})).toBeVisible()
+ await page.getByLabel('Reps serie 1',{exact:true}).fill('10')
+ await expect(page.getByRole('status').filter({hasText:'Guardado'})).toBeVisible()
+ const session=page.url()
+ await page.reload()
+ await expect(page.getByRole('button',{name:'Desmarcar serie 1'})).toBeVisible()
+ const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ try{
+  const request=mobile.request
+  const logged=await request.post('/api/login',{headers:{'X-Forge-Request':'1'},data:{username:'Atleta E2E',password:'clave-e2e-solo-de-prueba'}})
+  expect(logged.ok()).toBe(true)
+  const phone=await mobile.newPage()
+  await phone.goto(session)
+  await expect(phone.getByRole('button',{name:'Desmarcar serie 1'})).toBeVisible()
+  expect(await phone.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
+ }finally{await mobile.close()}
+ await page.getByRole('button',{name:'Finalizar',exact:true}).click()
+ await page.getByRole('button',{name:'Guardar y finalizar'}).click()
+ await expect(page.getByText('600 kg de carga externa')).toBeVisible()
+ await page.locator('aside').getByRole('link',{name:'Récords',exact:true}).click()
+ await expect(page.getByRole('button',{name:/Press de prueba E2E Volumen/})).toBeVisible()
+ await page.locator('aside').getByRole('link',{name:'Evolución física',exact:true}).click()
+ await page.getByRole('button',{name:'Registrar medida'}).click()
+ await page.getByLabel('Peso (kg)',{exact:true}).fill('74.5')
+ await page.getByRole('button',{name:'Guardar medición'}).click()
+ await expect(page.getByText('Peso 74,5 kg')).toBeVisible()
+ await page.getByRole('button',{name:'Fotografías'}).click()
+ // Produce a JPEG in Chromium to exercise the same file-upload path as a phone.
+ const image=await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=12;canvas.height=12
+  const ctx=canvas.getContext('2d');ctx!.fillStyle='#abc';ctx!.fillRect(0,0,12,12)
+  return canvas.toDataURL('image/jpeg').split(',')[1]
+ })
+ for(const perspective of ['Frontal','Lateral']){
+  await page.getByRole('button',{name:'Subir fotografía',exact:true}).click()
+  await page.getByRole('dialog').getByRole('combobox',{name:'Perspectiva',exact:true}).selectOption(perspective)
+  await page.getByLabel(/Imagen/).setInputFiles({name:'test.jpg',mimeType:'image/jpeg',buffer:Buffer.from(image,'base64')})
+  await page.getByRole('dialog').getByRole('button',{name:'Subir fotografía'}).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+ }
+ await page.getByRole('checkbox',{name:'Comparar',exact:true}).nth(0).check()
+ await page.getByRole('checkbox',{name:'Comparar',exact:true}).nth(1).check()
+ await page.getByRole('button',{name:'Comparar fotografías (2/2)'}).click()
+ await expect(page.getByRole('slider',{name:'Deslizador de comparación'})).toBeVisible()
+ expect(errors).toEqual([])
+})
+
+test('invitación, amistad, ranking y comparador entre dos cuentas',async({page,browser})=>{
+ const headers={'X-Forge-Request':'1'}
+ const password='clave-e2e-solo-de-prueba'
+ let response=await page.request.post('/api/login',{headers,data:{username:'Atleta E2E',password}})
+ if(!response.ok())response=await page.request.post('/api/setup',{headers,data:{username:'Atleta E2E',password,code:'e2e-setup'}})
+ expect(response.ok()).toBe(true)
+ await page.goto('/perfil')
+ await page.getByRole('button',{name:'Invitaciones de acceso'}).click()
+ await page.getByRole('button',{name:'Generar invitación'}).click()
+ const link=page.getByText(/#invitacion=/)
+ await expect(link).toBeVisible()
+ const invited=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ try{
+  const phone=await invited.newPage()
+  await phone.goto((await link.innerText()).trim())
+  await expect(phone.getByRole('dialog',{name:'Crear cuenta con invitación'})).toBeVisible()
+  await phone.getByLabel('Usuario').fill('Rival E2E')
+  await phone.getByLabel('Contraseña',{exact:true}).fill(password)
+  await phone.getByRole('button',{name:'Crear cuenta'}).click()
+  await phone.getByRole('button',{name:'Editar perfil y privacidad'}).click()
+  await phone.getByLabel('Permitir que me encuentren por nombre').check()
+  await phone.getByLabel('Participación en rankings').selectOption('friends')
+  await phone.getByLabel('Estadísticas y comparador').selectOption('friends')
+  await phone.getByRole('button',{name:'Guardar perfil'}).click()
+  await expect(phone.getByRole('dialog')).toHaveCount(0)
+  await page.goto('/ranking/amigos')
+  await page.getByRole('searchbox').fill('Rival E2E')
+  await page.getByRole('button',{name:'Buscar',exact:true}).click()
+  await page.getByRole('button',{name:'Enviar solicitud'}).click()
+  await expect(page.getByText('Enviada',{exact:true})).toBeVisible()
+  await phone.goto('/ranking/amigos')
+  await phone.getByRole('button',{name:'Aceptar',exact:true}).click()
+  await expect(phone.getByText('Amigo',{exact:true})).toBeVisible()
+
+  const exercise=(await (await page.request.get('/api/catalog')).json())[0]
+  for(const [request,id,weight] of [[page.request,'admin-mark',30],[phone.request,'friend-mark',40]] as const){
+   const start=new Date(Date.now()-7_200_000).toISOString()
+   const end=new Date(Date.now()-3_600_000).toISOString()
+   const data={name:'Sesión de prueba verificada',started:start,ended:end,exercises:[{id:'e',exercise,sets:[{id:'s',weight,reps:8,done:true}]}]}
+   const saved=await request.put('/api/records/workout/'+id,{headers,data:{revision:0,data}})
+   expect(saved.ok()).toBe(true)
+  }
+  await page.goto('/ranking')
+  await page.getByLabel('Métrica').selectOption('load')
+  await page.getByRole('combobox',{name:'Ejercicio',exact:true}).selectOption(exercise.id)
+  await expect(page.locator('.podium').getByRole('button').first()).toHaveText(/1\. Rival E2E\s*40 kg/)
+  await page.getByRole('button',{name:'Comparar',exact:true}).click()
+  await page.getByRole('combobox',{name:'Ejercicio',exact:true}).selectOption(exercise.id)
+  await expect(page.getByText('Último 40 kg · Mejor 40 kg · 8 reps')).toBeVisible()
+  await phone.goto('/perfil')
+  await phone.getByRole('button',{name:'Editar perfil y privacidad'}).click()
+  await phone.getByLabel('Estadísticas y comparador').selectOption('private')
+  await phone.getByRole('button',{name:'Guardar perfil'}).click()
+  await expect(phone.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('combobox',{name:'Ejercicio',exact:true}).selectOption(exercise.id)
+  await expect(page.getByText('Último 30 kg · Mejor 30 kg · 8 reps')).toBeVisible()
+  await expect(page.getByText('Último 40 kg · Mejor 40 kg · 8 reps')).toHaveCount(0)
+ }finally{await invited.close()}
+})
+
+test('navegación y anchuras móviles sin desbordamiento',async({browser})=>{
+ const mobile=await browser.newContext({viewport:{width:320,height:780},isMobile:true,hasTouch:true})
+ try{
+  const page=await mobile.newPage()
+  for(const width of [320,360,375,390,412,430]){
+   await page.setViewportSize({width,height:780})
+   for(const route of ['/','/entrenar','/progreso','/ranking','/perfil','/calendario','/ejercicios']){
+    await page.goto(route)
+    await expect(page.getByRole('heading',{level:1})).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+   }
+  }
+  const nav=page.getByRole('navigation',{name:'Principal'})
+  for(const name of ['Inicio','Progreso','Entrenar','Ranking','Perfil'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible()
+ }finally{await mobile.close()}
+})
