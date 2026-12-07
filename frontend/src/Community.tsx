@@ -1,9 +1,13 @@
 import CustomSelect, {selectOptions} from './components/CustomSelect'
-import {useEffect,useState} from 'react'
+import {lazy,Suspense,useEffect,useState} from 'react'
 import {Award,Bell,ChartNoAxesCombined,Check,ChevronRight,Copy,Dumbbell,Flame,LockKeyhole,Medal,Plus,Search,Shield,Target,ThumbsUp,Trophy,UserRound,Users,Zap} from 'lucide-react'
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {api,Data,dateLabel,Empty,Field,groups as muscles,localDate,Modal,num,PageTitle,shift,useAction,useApp} from './core'
 
+import {cloudEnabled} from './services/supabase'
+import {EquippedTitle} from './olympus/RankArt'
+
+const RankedPage=lazy(()=>import('./olympus/RankedPage'))
 const path='/community'
 const areaLabels={workouts:'Entrenamientos',statistics:'Estadísticas y comparador',records:'Récords',routines:'Rutinas',activity:'Actividad social',achievements:'Logros',rankings:'Participación en rankings'}
 const scopes={private:'Solo yo',friends:'Amigos',groups:'Grupos seleccionados',selected:'Usuarios autorizados'}
@@ -33,7 +37,7 @@ function Avatar({person}:{person:Data}){
 }
 function Person({person,action}:{person:Data,action?:React.ReactNode}){
  const {go}=useApp()
- return <div className="rank-row"><Avatar person={person}/><button className="text-button rank-label" style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>go('perfil/'+person.id)}>{person.display}</button>{action}</div>
+ return <div className="rank-row"><Avatar person={person}/><button className="text-button rank-label" style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>go('perfil/'+person.id)}>{person.display}<EquippedTitle title={person.olympusTitle}/></button>{action}</div>
 }
 function Feedback({error,loading,children}:{error?:string,loading?:boolean,children:React.ReactNode}){
  return error?<div className="error" role="alert">{error}</div>:loading?<div className="loading" role="status">Cargando…</div>:<>{children}</>
@@ -42,13 +46,15 @@ function Feedback({error,loading,children}:{error?:string,loading?:boolean,child
 export default function Community({page,id}:{page:string,id?:string}){
  const {user,authorize,go}=useApp()
  if(!user)return <><PageTitle title={page==='ranking'?'Ranking':page==='notificaciones'?'Notificaciones':'Perfil'} description="Tu espacio deportivo privado."/><section className="panel"><Empty title="Accede a FORGE" icon={LockKeyhole} action={<button className="button primary" onClick={authorize}>Entrar o crear cuenta</button>}>Identifícate para acceder a tu perfil y tu comunidad.</Empty></section></>
+ if(cloudEnabled&&page==='perfil'&&id==='titulos')return <><PageTitle title="Mis títulos" description="Colección personal de Road to Olympus." action={<button className="button secondary" onClick={()=>go('perfil')}>Volver al perfil</button>}/><Suspense fallback={<div className="loading">Cargando títulos…</div>}><RankedPage initial="titles" compact/></Suspense></>
  if(page==='perfil')return <Athlete key={id||'self'} id={id}/>
  if(page==='notificaciones')return <Notifications/>
- const tab=id in accountTabs?id:'clasificacion'
+ const tabs=cloudEnabled?{rangos:'Rangos',...accountTabs}:accountTabs
+ const tab=id&&id in tabs?id:'clasificacion'
  return <>
   <PageTitle title="Ranking" description="Comparte tus marcas y sigue la evolución de tu grupo."/>
-  <nav aria-label="Comunidad" className="segment-tabs">{Object.entries(accountTabs).map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>go('ranking/'+key)}>{label}</button>)}</nav>
-  {tab==='amigos'?<Friends/>:tab==='grupos'?<Clubs/>:tab==='actividad'?<ActivityFeed/>:<Competition key={tab} compare={tab==='comparar'}/>}
+  <nav aria-label="Comunidad" className="segment-tabs">{Object.entries(tabs).map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>go('ranking/'+key)}>{label}</button>)}</nav>
+  {tab==='rangos'?<Suspense fallback={<div className="loading">Cargando rangos…</div>}><RankedPage key={location.search}/></Suspense>:tab==='amigos'?<Friends/>:tab==='grupos'?<Clubs/>:tab==='actividad'?<ActivityFeed/>:<Competition key={tab} compare={tab==='comparar'}/>}
  </>
 }
 
@@ -65,12 +71,12 @@ function Athlete({id}:{id?:string}){
  {athlete&&<>
   <article className="profile-hero">
    {athlete.banner&&<img className="profile-banner" src={athlete.banner} alt=""/>}
-   <div className="profile-identity"><Avatar person={athlete}/><div><h1>{athlete.display}</h1><p>@{athlete.username} · Desde {dateLabel(athlete.joined)}</p></div></div>
+   <div className="profile-identity"><Avatar person={athlete}/><div><h1>{athlete.display}</h1><EquippedTitle title={athlete.olympusTitle}/><p>@{athlete.username} · Desde {dateLabel(athlete.joined)}</p></div></div>
    {athlete.bio&&<p className="muted" style={{marginTop:9}}>{athlete.bio}</p>}
    {athlete.level&&<div className="profile-rank"><Award size={17}/> {athlete.rank} · Nivel {athlete.level}<progress aria-label="Progreso de experiencia" value={athlete.xp%200} max={200}/><small>{num(athlete.xp)} XP</small></div>}
    <div className="profile-values">{athlete.workouts!=null&&<span>{athlete.workouts} entrenos</span>}{athlete.records!=null&&<span>{athlete.records} récords</span>}</div>
   </article>
-  <div className="toolbar">{self?<><button className="button primary" disabled={!settings.data} onClick={()=>setEdit(true)}><Shield size={16}/> Editar perfil y privacidad</button>{settings.data?.admin&&<button className="button secondary" onClick={()=>setInvite(true)}><Plus size={16}/> Invitaciones de acceso</button>}<button className="button secondary" onClick={()=>go('configuracion')}>Ajustes e instalación</button></>:<button className="button primary" onClick={()=>go('ranking/comparar?atleta='+id)}><ChartNoAxesCombined size={17}/> Comparar progreso</button>}</div>
+  <div className="toolbar">{self?<>{cloudEnabled&&<button className="button secondary" onClick={()=>go('perfil/titulos')}><Award size={16}/> Mis títulos</button>}<button className="button primary" disabled={!settings.data} onClick={()=>setEdit(true)}><Shield size={16}/> Editar perfil y privacidad</button>{settings.data?.admin&&<button className="button secondary" onClick={()=>setInvite(true)}><Plus size={16}/> Invitaciones de acceso</button>}<button className="button secondary" onClick={()=>go('configuracion')}>Ajustes e instalación</button></>:<button className="button primary" onClick={()=>go('ranking/comparar?atleta='+id)}><ChartNoAxesCombined size={17}/> Comparar progreso</button>}</div>
   <div className="community-grid">
    {athlete.badges&&<section className="panel community-card"><h2>Logros</h2>{athlete.badges.length?<div className="stack">{athlete.badges.map(badge=><div className="rank-row" key={badge.id}><span className="stat-icon green"><Medal size={18}/></span><b>{badge.label}</b></div>)}</div>:<Empty icon={Award} title="Tu primer logro está por llegar">Completa un entrenamiento para desbloquearlo.</Empty>}</section>}
    {athlete.favorites&&<section className="panel community-card"><h2>Ejercicios favoritos</h2>{athlete.favorites.length?<div className="stack">{athlete.favorites.map(key=><div className="rank-row" key={key}><Dumbbell size={17}/>{exercises.find(ex=>ex.id===key)?.name||key}</div>)}</div>:<Empty icon={Dumbbell} title="Sin favoritos compartidos"/>}</section>}
@@ -163,7 +169,7 @@ function ActivityFeed(){
  const [club,setClub]=useState(new URLSearchParams(location.search).get('grupo')||'')
  const feed=useResource<Data[]>(path+'/feed'+(club?'?club='+encodeURIComponent(club):''))
  return <section className="panel community-card"><div className="card-header"><div><h2>Actividad compartida</h2><p>Entrenamientos, récords y logros visibles para ti</p></div><CustomSelect aria-label="Grupo de actividad" value={club} onValueChange={setClub} options={[{value:"",label:"Amigos"}, ...(groups.data?.filter(group=>group.accepted).map(group=>({value:String(group.id),label:String(group.name)})) ?? [])]}/></div>
-  <Feedback error={feed.error} loading={!feed.data}><div className="stack">{feed.data?.map((item,i)=><div className="rank-row" key={i}><Avatar person={item}/><span className="rank-label"><button className="text-button" onClick={()=>go('perfil/'+item.id)}>{item.display}</button><small>{item.text} · {item.detail}</small><small>{dateLabel(item.date)}</small></span>{item.kind==='workout'&&item.id!==userId&&<button className="icon-button" disabled={busy} aria-pressed={item.cheered} aria-label="Felicitar" onClick={()=>run(async()=>{await api(path+'/feed/'+item.id+'/'+item.workout+'/cheer','POST');feed.refresh()})}><ThumbsUp size={17}/></button>}</div>)}</div>{!feed.data?.length&&<Empty icon={Flame} title="Sin actividad compartida"/>}</Feedback>
+  <Feedback error={feed.error} loading={!feed.data}><div className="stack">{feed.data?.map((item,i)=><div className="rank-row" key={i}><Avatar person={item}/><span className="rank-label"><button className="text-button" onClick={()=>go('perfil/'+item.id)}>{item.display}</button><EquippedTitle title={item.olympusTitle}/><small>{item.text} · {item.detail}</small><small>{dateLabel(item.date)}</small></span>{item.kind==='workout'&&item.id!==userId&&<button className="icon-button" disabled={busy} aria-pressed={item.cheered} aria-label="Felicitar" onClick={()=>run(async()=>{await api(path+'/feed/'+item.id+'/'+item.workout+'/cheer','POST');feed.refresh()})}><ThumbsUp size={17}/></button>}</div>)}</div>{!feed.data?.length&&<Empty icon={Flame} title="Sin actividad compartida"/>}</Feedback>
  </section>
 }
 function Notifications(){
@@ -227,8 +233,8 @@ function Competition({compare}:{compare:boolean}){
    <Feedback error={resource.error} loading={(!required||Boolean(exercise))&&!resource.data}>
    {!entries.length?<Empty icon={Trophy} title={required&&!exercise?'Selecciona un ejercicio':'Sin marcas comparables'}>{resource.data?.reason||'Aparecerán resultados cuando haya sesiones completas compatibles y permiso para compartirlas.'}</Empty>:compare?<Comparison entries={entries} percent={percent} format={format} metric={metric}/>:<>
     {own&&<div className="rank-row own" style={{marginBottom:10}}><Medal size={21}/><span className="rank-label"><b>Mi posición · {own.position}.</b><small>{own.progress!=null?'Progreso '+num(own.progress,1)+' %':''}{leader?' · Diferencia '+format(leader.score-own.score):''}</small></span><b>{format(own.score)}</b></div>}
-    <div className="podium">{entries.slice(0,3).map(row=><button key={row.id} onClick={()=>go('perfil/'+row.id)}><Medal className="medal" size={18}/><Avatar person={row}/><b>{row.position}. {row.display}</b><small>{format(row.score)}</small></button>)}</div>
-    <div className="stack">{entries.map(row=><button className={'rank-row '+(row.id===userId?'own':'')} key={row.id} onClick={()=>go('perfil/'+row.id)}><em>{row.position}.</em><Avatar person={row}/><span className="rank-label"><b>{row.display}</b><small>{dateLabel(row.date)} · {row.sessions} sesiones</small></span><b>{format(row.score)}</b></button>)}</div>
+    <div className="podium">{entries.slice(0,3).map(row=><button key={row.id} onClick={()=>go('perfil/'+row.id)}><Medal className="medal" size={18}/><Avatar person={row}/><b>{row.position}. {row.display}</b><EquippedTitle title={row.olympusTitle}/><small>{format(row.score)}</small></button>)}</div>
+    <div className="stack">{entries.map(row=><button className={'rank-row '+(row.id===userId?'own':'')} key={row.id} onClick={()=>go('perfil/'+row.id)}><em>{row.position}.</em><Avatar person={row}/><span className="rank-label"><b>{row.display}</b><EquippedTitle title={row.olympusTitle}/><small>{dateLabel(row.date)} · {row.sessions} sesiones</small></span><b>{format(row.score)}</b></button>)}</div>
    </>}
    </Feedback>
   </section>
@@ -249,6 +255,6 @@ function Comparison({entries,percent,format,metric}:{entries:Data[],percent:bool
  }
  const data=[...byDay.values()].sort((a,b)=>a.date.localeCompare(b.date))
  return <><ResponsiveContainer width="100%" height={235}><LineChart data={data} margin={{top:8,right:12,bottom:3,left:0}}><CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 5"/><XAxis dataKey="date" tickFormatter={dateLabel} minTickGap={23} tick={{fill:'var(--muted)',fontSize:11}}/><YAxis width={47} tick={{fill:'var(--muted)',fontSize:11}}/><Tooltip labelFormatter={dateLabel} formatter={(value:number)=>percent?num(value,1)+' %':format(value)} contentStyle={{background:'var(--panel)',borderColor:'var(--line)'}}/>{entries.map((person,i)=><Line key={person.id} dataKey={'person'+person.id} name={person.display} stroke={hues[i%hues.length]} strokeWidth={2} dot={{r:3}} connectNulls isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>
-  <div className="stack">{entries.map((person,index)=><div className="rank-row" key={person.id}><span className="chip" style={{color:hues[index%hues.length]}}>●</span><span className="rank-label"><b>{person.display}</b><small>Último {format(person.latest)} · Mejor {format(person.best)}{person.bestReps?' · '+person.bestReps+' reps':''}</small><small>{person.sessions} sesiones{person.progress!=null?' · '+num(person.progress,1)+' % de cambio':''}</small></span></div>)}</div>
+  <div className="stack">{entries.map((person,index)=><div className="rank-row" key={person.id}><span className="chip" style={{color:hues[index%hues.length]}}>●</span><span className="rank-label"><b>{person.display}</b><EquippedTitle title={person.olympusTitle}/><small>Último {format(person.latest)} · Mejor {format(person.best)}{person.bestReps?' · '+person.bestReps+' reps':''}</small><small>{person.sessions} sesiones{person.progress!=null?' · '+num(person.progress,1)+' % de cambio':''}</small></span></div>)}</div>
  </>
 }

@@ -26,9 +26,11 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   const errors=[]
   let catalog=false
+  let projectRef
   page.on('pageerror',error=>errors.push(error.message))
   await page.route(/\.supabase\.co\/rest\/v1\/forge_catalog/,async route=>{
     catalog=true
+    projectRef=new URL(route.request().url()).hostname.split('.')[0]
     assert.ok(route.request().headers().apikey.startsWith('sb_publishable_'))
     await route.fulfill({json:[]})
   })
@@ -50,8 +52,110 @@ try{
   await page.getByRole('heading',{name:'Ranking'}).waitFor()
   await page.context().setOffline(false)
   assert.equal(errors.length,0,errors.join('\n'))
+  await verifyOlympus(projectRef)
   console.log('Pages: ruta directa con 404.html, navegación móvil, formulario Supabase, catálogo por SDK y manifiesto comprobados')
 }finally{
   await browser.close()
   server.close()
+}
+
+async function verifyOlympus(projectRef){
+  const page=await browser.newPage({viewport:{width:320,height:740},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+  const user={id:'20000000-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',
+    email:'atlas@example.invalid',app_metadata:{},user_metadata:{},created_at:'2026-10-01T10:00:00Z'}
+  const expires=Math.floor(Date.now()/1000)+3600
+  const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+  const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:user.id,role:'authenticated',exp:expires})+'.dGVzdA'
+  await page.addInitScript(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{
+    key:'sb-'+projectRef+'-auth-token',
+    session:{access_token:token,refresh_token:'local-fixture',token_type:'bearer',expires_in:3600,expires_at:expires,user},
+  })
+  const title={id:'paso',title:'Primer paso',rarity:'common',condition:'Registra tu primera sesión válida.',
+    earned:'2026-12-01T10:00:00Z',progress:1,target:1}
+  const identity={id:11,display:'Atlas'}
+  const score={scope:'global',subject:'global',mode:'absolute',points:600,official:true,rank:23,coverage:9,needed:9}
+  const event={id:1,workout:'test-workout',scope:'global',subject:'global',mode:'absolute',before_rank:22,after_rank:23,
+    before_points:560,after_points:600,captured:'2026-12-01T10:00:00Z',season:'2026-t4',version:1,data:{}}
+  const home={version:1,id:'current',identity,scores:[score],relative:false,events:[event],rules:[],families:[],
+    rewards:[],seasons:[{id:'2026-t4',name:'Olimpo · 2026 T4',starts:'2026-10-01',ends:'2027-01-01',version:1}],
+    titles:[title,{id:'inmortal',title:'Inmortal',rarity:'secret',condition:'Condición secreta'}]}
+  const errors=[]
+  let claims=0
+  let equips=0
+  let boardRequests=0
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.route(/\.supabase\.co\//,async route=>{
+    const routePath=new URL(route.request().url()).pathname
+    const name=routePath.split('/').at(-1)
+    if(routePath==='/auth/v1/user')return route.fulfill({json:user})
+    if(['forge_records','forge_photos','forge_catalog','forge_my_records','forge_social'].includes(name))return route.fulfill({json:[]})
+    if(name==='forge_account')return route.fulfill({json:{user:identity.display,userId:identity.id,uid:user.id,configured:true}})
+    if(name==='forge_ranked_home')return route.fulfill({json:home})
+    if(name==='forge_ranked_inbox'){
+      claims++
+      return route.fulfill({json:claims===1?{events:[event],titles:[title]}:{events:[],titles:[]}})
+    }
+    if(name==='forge_ranked_equip'){
+      assert.equal(route.request().postDataJSON().p_title,'paso')
+      title.equipped=true;identity.olympusTitle=title;equips++
+      return route.fulfill({json:identity})
+    }
+    if(name==='forge_ranked_board'){
+      const input=route.request().postDataJSON()
+      boardRequests++
+      return route.fulfill({json:{entries:[{...identity,...score,position:1,own:true,
+        history:input.p_compare?[{date:'2026-11-24',points:560},{date:'2026-12-01',points:600}]:[],ascents:[]}],version:1}})
+    }
+    return route.fulfill({status:501,json:{message:'Ruta fuera del escenario local: '+routePath}})
+  })
+  await page.goto(site+'/ranking/rangos')
+  const dialog=page.getByRole('dialog',{name:'Ascenso competitivo'})
+  await dialog.waitFor()
+  assert.equal(await dialog.locator('.olympus-reveal').evaluate(el=>getComputedStyle(el).animationName),'none')
+  await dialog.getByRole('button',{name:'Ver historial'}).click()
+  await page.getByRole('heading',{name:'Historial de ascensos'}).waitFor()
+  await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true}))
+  const pendingDownload=page.waitForEvent('download')
+  await page.getByRole('button',{name:'Compartir ascenso de Rango global'}).click()
+  const download=await pendingDownload
+  assert.equal(download.suggestedFilename(),'forge-ascenso.svg')
+  assert.match(await readFile(await download.path(),'utf8'),/600 puntos/)
+  const navigation=page.getByRole('navigation',{name:'Road to Olympus'})
+  await navigation.getByRole('button',{name:'Mis rangos'}).click()
+  await page.getByRole('heading',{name:'Rangos musculares'}).waitFor()
+  const mode=page.getByRole('combobox',{name:'Modalidad'})
+  await mode.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('option',{name:'Fuerza relativa'}).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.getAttribute('aria-expanded'),'false')
+  await navigation.getByRole('button',{name:'Clasificación'}).click()
+  await page.getByText('Mi posición · 1.').waitFor()
+  await navigation.getByRole('button',{name:'Comparar',exact:true}).click()
+  await page.getByRole('heading',{name:'Comparación competitiva'}).waitFor()
+  await page.locator('.olympus-chart svg').first().waitFor()
+  await navigation.getByRole('button',{name:'Títulos'}).click()
+  await page.getByRole('heading',{name:'Colección de títulos'}).waitFor()
+  await page.getByRole('button',{name:'Equipar',exact:true}).click()
+  await page.getByRole('button',{name:'Desequipar',exact:true}).waitFor()
+  await navigation.getByRole('button',{name:'Insignias'}).click()
+  const badges=page.locator('.olympus-title-card')
+  await badges.last().waitFor()
+  assert.equal(await badges.count(),34)
+  assert.equal(await page.locator('select').count(),0)
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320)
+  const sprite=await (await page.request.get(site+'/olympus-badges.svg')).text()
+  assert.equal([...sprite.matchAll(/<symbol id="title-/g)].length,56)
+  assert.equal(equips,1)
+  assert.ok(boardRequests>=2)
+  await page.reload()
+  await page.getByRole('heading',{name:'Historial de ascensos'}).waitFor()
+  assert.equal(await page.getByRole('dialog',{name:'Ascenso competitivo'}).count(),0)
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>undefined))
+  await page.context().setOffline(true)
+  assert.ok(await page.evaluate(()=>fetch('/olympus-badges.svg').then(response=>response.ok)))
+  await page.context().setOffline(false)
+  assert.equal(errors.length,0,errors.join('\n'))
+  await page.close()
+  console.log('Olympus: navegación móvil de 320 px, movimiento reducido, ascenso único, teclado, podio, gráfica, títulos e insignias validados con RPC simuladas')
 }

@@ -3,6 +3,9 @@ import {useDeferredValue,useMemo,useState} from 'react'
 import {Archive,ArrowRight,Copy,Dumbbell,Grid2X2,List,Plus,Search,Star} from 'lucide-react'
 import {api,Data,Empty,Field,fold,groups,Modal,modes,PageTitle,quantity,Row,Sport,useAction,useApp,uuid} from './core'
 import {sportIcons} from './sports'
+import {RankTag} from './olympus/RankArt'
+import {markLabel,rankInfo} from './olympus/model'
+import {useRankedSummary} from './olympus/service'
 
 export function PickExercise({onPick,onClose}:{onPick:(exercise:Data)=>void,onClose:()=>void}){
  const {exercises}=useApp()
@@ -12,6 +15,20 @@ export function PickExercise({onPick,onClose}:{onPick:(exercise:Data)=>void,onCl
 }
 export default function Library(){
  const {exercises,store,authorize,save,remove,go,notify}=useApp()
+ const ranked=useRankedSummary()
+ const rankScores=new Map(ranked?.scores.filter(score=>score.scope==='exercise').map(score=>[score.subject,score] as const))
+ const rules=new Map(ranked?.rules.map(rule=>[rule.exercise,rule] as const))
+ const scoreFor=(exercise:Data)=>rankScores.get(exercise.sharedExercise||exercise.id)
+ const ruleFor=(exercise:Data)=>rules.get(exercise.sharedExercise||exercise.id)
+ const rankOrder=(exercise:Data)=>{
+   const score=scoreFor(exercise)
+   if(!score)return -1001
+   if(order==='rank')return (score.official?100:0)+score.rank
+   if(order==='score')return score.points
+   if(order==='gain')return score.gain??-1001
+   const next=rankInfo(score.rank).next
+   return next==null||!score.official?-1001:score.points-next
+ }
  const {run,busy}=useAction()
  const [query,setQuery]=useState('')
  const deferred=useDeferredValue(query)
@@ -30,7 +47,7 @@ export default function Library(){
    if(scope==='recent'&&!frequencies(ex.id))return false
    const words=fold([ex.name,...(ex.aliases||[]),ex.group,ex.equipment].join(' '))
    return fold(deferred.trim()).split(/\s+/).every(word=>words.includes(word))&&Object.entries(filter).every(([key,v])=>!v||ex[key]===v)
- }).sort((a,b)=>order==='frequency'?frequencies(b.id)-frequencies(a.id)||a.name.localeCompare(b.name,'es'):scope==='recent'?(history[b.id]?.at(-1)?.date||'').localeCompare(history[a.id]?.at(-1)?.date||''):a.name.localeCompare(b.name,'es')),[exercises,deferred,filter,scope,order,store])
+ }).sort((a,b)=>['rank','score','gain','next'].includes(order)?rankOrder(b)-rankOrder(a)||a.name.localeCompare(b.name,'es'):order==='frequency'?frequencies(b.id)-frequencies(a.id)||a.name.localeCompare(b.name,'es'):scope==='recent'?(history[b.id]?.at(-1)?.date||'').localeCompare(history[a.id]?.at(-1)?.date||''):a.name.localeCompare(b.name,'es')),[exercises,deferred,filter,scope,order,store,ranked])
  const edit=(ex:Data)=>{if(authorize())setEditing(ex)}
  const toggleFavorite=(ex:Data)=>{if(!authorize())return;run(async()=>{const row=favorites.get(ex.id) as Row;if(row)await remove('favorite',row);else await save('favorite',{}, {id:ex.id,revision:0,data:{}})})}
  const records=store.analytics?.records||[]
@@ -41,12 +58,14 @@ export default function Library(){
  return <>
   <PageTitle title="Biblioteca de ejercicios" description={exercises.length+' ejercicios disponibles para tus entrenamientos.'} action={<button className="button primary" onClick={()=>edit({name:'',group:'Pecho',mode:'total',type:'Fuerza',side:'Bilateral'})}><Plus size={17}/> Crear ejercicio</button>}/>
   <div className="page-panel panel">
-   <div className="toolbar"><input type="search" aria-label="Buscar ejercicios" placeholder="Buscar ejercicio, músculo o equipamiento…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24)}}/><CustomSelect aria-label="Orden" value={order} onValueChange={setOrder} options={[{value:"name",label:"Orden alfabético"}, {value:"frequency",label:"Más utilizados"}]}/><button title="Tarjetas" aria-pressed={!compact} className="icon-button" onClick={()=>setCompact(false)}><Grid2X2 size={17}/></button><button title="Lista" aria-pressed={compact} className="icon-button" onClick={()=>setCompact(true)}><List size={17}/></button></div>
+   <div className="toolbar"><input type="search" aria-label="Buscar ejercicios" placeholder="Buscar ejercicio, músculo o equipamiento…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24)}}/><CustomSelect aria-label="Orden" value={order} onValueChange={setOrder} options={[{value:"name",label:"Orden alfabético"}, {value:"frequency",label:"Más utilizados"}, ...(ranked?[{value:"rank",label:"Rango competitivo"},{value:"score",label:"Puntuación competitiva"},{value:"gain",label:"Mayor progresión"},{value:"next",label:"Más cerca de ascender"}]:[])]}/><button title="Tarjetas" aria-pressed={!compact} className="icon-button" onClick={()=>setCompact(false)}><Grid2X2 size={17}/></button><button title="Lista" aria-pressed={compact} className="icon-button" onClick={()=>setCompact(true)}><List size={17}/></button></div>
    <div className="toolbar">{meta.map(([key,label])=><CustomSelect aria-label={label} key={key} value={filter[key]||''} onValueChange={next=>{setFilter({...filter,[key]:next});setLimit(24)}} options={[{value:"",label:label}, ...selectOptions([...new Set(exercises.map(x=>x[key]).filter(Boolean))].sort())]}/>)}</div>
    <div className="actions">{Object.entries({all:'Todos',favorites:'Favoritos',recent:'Recientes',archive:'Archivados'}).map(([k,v])=><button aria-pressed={scope===k} key={k} className={'button '+(scope===k?'primary':'secondary')} onClick={()=>{setScope(k);setLimit(24)}}>{v}</button>)}<span className="muted">{displayed.length} resultados</span></div>
   </div>
   {!displayed.length&&<div className="panel"><Empty icon={Search} title="No se encontraron ejercicios">Prueba con otros filtros o cambia el término de búsqueda.</Empty></div>}
-  <div className={compact?'stack':'tiles'}>{displayed.slice(0,limit).map(ex=><article className={compact?'list-row':'panel tile'} key={ex.id}><div className="tile-title"><Sport exercise={ex}/><div><h3>{ex.name}</h3><small>{ex.group} · {ex.equipment||'Sin equipamiento'}</small>{loadHistory(ex.id)!=null&&<small>Último {weightLabel(loadHistory(ex.id))}{loadRecord(ex.id)!=null?' · Mejor '+weightLabel(loadRecord(ex.id)):''}</small>}</div></div><div className="actions"><button aria-label={'Historial de '+ex.name} className="button secondary" onClick={()=>go('progreso/'+ex.id)}>Historial <ArrowRight size={13}/></button><button className="button secondary" onClick={()=>edit(ex)}>Editar</button><button aria-label={(favorites.has(ex.id)?'Quitar favorito ':'Marcar favorito ')+ex.name} className="icon-button" onClick={()=>toggleFavorite(ex)}><Star size={16} color={favorites.has(ex.id)?'var(--lime)':undefined} fill={favorites.has(ex.id)?'var(--lime)':'none'}/></button></div></article>)}</div>
+  <div className={compact?'stack':'tiles'}>{displayed.slice(0,limit).map(ex=><article className={compact?'list-row':'panel tile'} key={ex.id}><div className="tile-title"><Sport exercise={ex}/><div><h3>{ex.name}</h3><small>{ex.group} · {ex.equipment||'Sin equipamiento'}</small>{loadHistory(ex.id)!=null&&<small>Último {weightLabel(loadHistory(ex.id))}{loadRecord(ex.id)!=null?' · Mejor '+weightLabel(loadRecord(ex.id)):''}</small>}
+  {ruleFor(ex)&&<RankTag score={scoreFor(ex)} provisional={ruleFor(ex)?.calibration==='provisional'}/>}
+  {scoreFor(ex)?.record&&<small>Mejor serie competitiva · {markLabel(scoreFor(ex)?.record)}</small>}</div></div><div className="actions"><button aria-label={'Historial de '+ex.name} className="button secondary" onClick={()=>go('progreso/'+ex.id)}>Historial <ArrowRight size={13}/></button><button className="button secondary" onClick={()=>edit(ex)}>Editar</button><button aria-label={(favorites.has(ex.id)?'Quitar favorito ':'Marcar favorito ')+ex.name} className="icon-button" onClick={()=>toggleFavorite(ex)}><Star size={16} color={favorites.has(ex.id)?'var(--lime)':undefined} fill={favorites.has(ex.id)?'var(--lime)':'none'}/></button></div></article>)}</div>
   {displayed.length>limit&&<button className="button secondary" style={{marginTop:12}} onClick={()=>setLimit(limit+24)}>Ver más ejercicios</button>}
   {editing&&<ExerciseEditor key={editing.id||'new'} base={editing} busy={busy} onClose={()=>setEditing(null)} onSave={(data,duplicate=false)=>run(async()=>{
     const id=duplicate?uuid():editing.id||uuid()

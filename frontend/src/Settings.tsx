@@ -41,6 +41,14 @@ export default function Settings(){
   </div>
   <div className="theme-options" aria-label="Previsualizaciones de temas">{Object.entries(themes).map(([key,[label,accent,background]])=><button type="button" className="theme-preview" aria-pressed={draft.theme===key} key={key} onClick={()=>setDraft(previous=>({...previous,theme:key,accent}))}><span style={{background,color:accent}}>Aa</span>{label}</button>)}</div>
   <div className="actions">{Object.entries({sounds:'Avisos sonoros',vibration:'Vibración',warmups:'Incluir calentamiento en estadísticas'}).map(([key,label])=><label key={key} className="check chip"><input type="checkbox" checked={Boolean(draft[key])} onChange={e=>edit(key,e.target.checked)}/>{label}</label>)}</div>
+  {cloudEnabled&&<details className="inline-details"><summary>Celebraciones de Road to Olympus</summary>
+   <div className="actions">{Object.entries({
+    olympusAnimation:['Animación',true],olympusParticles:['Partículas',true],olympusSound:['Sonido',false],
+    olympusVibration:['Vibración',false],olympusReduceMotion:['Movimiento reducido',false],
+   }).map(([key,[label,enabled]])=><label key={key} className="check chip"><input type="checkbox" checked={draft[key]??enabled} onChange={event=>edit(key,event.target.checked)}/>{label}</label>)}</div>
+   <Field label="Duración de la animación"><CustomSelect value={draft.olympusDuration||2} onValueChange={value=>edit('olympusDuration',Number(value))}
+    options={[1,2,3].map(seconds=>({value:String(seconds),label:seconds+(seconds===1?' segundo':' segundos')}))}/></Field>
+  </details>}
   <details className="inline-details"><summary>Objetivos semanales de series por grupo muscular</summary><div className="form-grid">{groups.filter(g=>g!=='Cardio').map(g=><Field key={g} label={g}><input type="number" min="0" value={draft.muscleGoals?.[g]??''} onChange={e=>edit('muscleGoals',{...draft.muscleGoals,[g]:e.target.value?e.target.valueAsNumber:0})}/></Field>)}</div></details>
   <div><button className="button primary" disabled={busy}>Guardar preferencias</button></div>
   </form></section>

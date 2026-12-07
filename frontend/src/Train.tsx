@@ -1,3 +1,6 @@
+import {RankTag} from './olympus/RankArt'
+import {markLabel} from './olympus/model'
+import {useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowDown,ArrowUp,CalendarDays,Check,ChevronDown,ClipboardList,Clock3,Copy,Dumbbell,History,Minus,Play,Plus,RefreshCcw,Star,Trash2,Trophy} from 'lucide-react'
@@ -55,6 +58,7 @@ export default function Train({id}: {id?:string}){
 }
 function WorkoutEditor({initial}:{initial:Row}){
  const {save,remove,store,prefs,go,reload,user,draftOwner,notify}=useApp()
+ const ranked=useRankedSummary()
  const [draft,setDraft]=useState<Data>(initial.data)
  const draftRef=useRef(draft)
  const rev=useRef(initial.revision)
@@ -216,7 +220,8 @@ function WorkoutEditor({initial}:{initial:Row}){
     const fields:Data={duration:'Duración (s)',distance:'Distancia (km)',weight:ex.mode==='assisted'?'Ayuda (kg)':'Peso (kg)',reps:'Reps'}
     const done=entry.sets.length>0&&entry.sets.every((set:Data)=>set.done)
     return <section className={'panel page-panel exercise-session '+(done?'all-done':upcoming?.id===entry.id?'in-focus':'')} key={entry.id}>
-     <div className="card-header"><div className="tile-title"><Sport exercise={ex}/><div><h3>{ex.name}</h3><small>{ex.group} · {modes[ex.mode]}{best?' · Récord '+num(best.value,1)+' kg':''}</small></div></div><div className="actions"><button className="icon-button" aria-expanded={!folded.includes(entry.id)} aria-label={(folded.includes(entry.id)?'Desplegar ':'Plegar ')+ex.name} onClick={()=>setFolded(previous=>previous.includes(entry.id)?previous.filter(id=>id!==entry.id):[...previous,entry.id])}><ChevronDown size={16}/></button><button className="icon-button" aria-label="Subir ejercicio" disabled={!index} onClick={()=>move(index,-1)}><ArrowUp size={15}/></button><button className="icon-button" aria-label="Bajar ejercicio" disabled={index===draft.exercises.length-1} onClick={()=>move(index,1)}><ArrowDown size={15}/></button></div></div>
+     <div className="card-header"><div className="tile-title"><Sport exercise={ex}/><div><h3>{ex.name}</h3><small>{ex.group} · {modes[ex.mode]}{best?' · Récord '+num(best.value,1)+' kg':''}</small>
+       <WorkoutRank ranked={ranked} exercise={ex}/></div></div><div className="actions"><button className="icon-button" aria-expanded={!folded.includes(entry.id)} aria-label={(folded.includes(entry.id)?'Desplegar ':'Plegar ')+ex.name} onClick={()=>setFolded(previous=>previous.includes(entry.id)?previous.filter(id=>id!==entry.id):[...previous,entry.id])}><ChevronDown size={16}/></button><button className="icon-button" aria-label="Subir ejercicio" disabled={!index} onClick={()=>move(index,-1)}><ArrowUp size={15}/></button><button className="icon-button" aria-label="Bajar ejercicio" disabled={index===draft.exercises.length-1} onClick={()=>move(index,1)}><ArrowDown size={15}/></button></div></div>
      {!folded.includes(entry.id)&&<>
      <div className="set-grid set-head"><span>Serie</span><span>Anterior</span><span>{fields[primary]}</span><span>{secondary?fields[secondary]:''}</span><span className="quick-rir">RIR</span><span>Hecha</span><span/></div>
      {entry.sets.map((s:Data,i:number)=>{
@@ -237,4 +242,12 @@ function WorkoutEditor({initial}:{initial:Row}){
   {summary&&<Modal title="Finalizar entrenamiento" onClose={()=>setSummary(false)}><p className="muted">{fmtTime(seconds)} · {draft.exercises.length} ejercicios · {draft.exercises.flatMap((x:Data)=>x.sets).filter((s:Data)=>s.done).length} series completadas</p><Field label="Notas generales"><textarea value={finishData.notes||''} onChange={e=>setFinishData({...finishData,notes:e.target.value})}/></Field><Field label="Valoración opcional"><CustomSelect value={finishData.rating||''} onValueChange={next=>setFinishData({...finishData,rating:quantity(next)})} options={[{value:"",label:"Sin valoración"}, ...selectOptions([1,2,3,4,5])]}/></Field><button className="button primary" disabled={busy||conflict} onClick={()=>run(finalize)}><Check size={16}/> Guardar y finalizar</button></Modal>}
   {confirm&&<Modal title="Eliminar entrenamiento" onClose={()=>setConfirm(false)}><p>Se eliminarán sus ejercicios y series y se recalcularán tus estadísticas.</p><button className="button secondary danger" disabled={busy} onClick={()=>run(async()=>{if(flight.current)await flight.current;await remove('workout',{...initial,revision:rev.current});await persist(null);go('calendario');notify('Entrenamiento eliminado')})}>Eliminar definitivamente</button></Modal>}
  </>
+}
+
+function WorkoutRank({ranked,exercise}:{ranked:ReturnType<typeof useRankedSummary>;exercise:Data}){
+ const id=exercise.sharedExercise||exercise.id
+ const rule=ranked?.rules.find(item=>item.exercise===id)
+ if(!rule)return null
+ const score=ranked.scores.find(item=>item.scope==='exercise'&&item.subject===id)
+ return <><RankTag score={score} provisional={rule.calibration==='provisional'}/>{score?.record&&<small>Mejor serie competitiva · {markLabel(score.record)}</small>}</>
 }

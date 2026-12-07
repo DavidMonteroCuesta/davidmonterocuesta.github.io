@@ -1,3 +1,6 @@
+import {RankTag} from './olympus/RankArt'
+import {markLabel,rankInfo,type RankHome} from './olympus/model'
+import {useRankedResource,useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
 import {useState} from 'react'
 import {Activity,ChartNoAxesCombined,Search,Trophy} from 'lucide-react'
@@ -94,6 +97,7 @@ export default function Progress({page,id}:{page:string,id?:string}){
    <Chart rows={points.map((p:Data)=>({...p,load:weight(p.load),volume:weight(p.volume),rm:weight(p.rm),atReps:p.atReps?.[repsTarget]!=null?weight(p.atReps[repsTarget]):null}))} fields={chart==='both'?{left:chartFields.left,right:chartFields.right}:{[chart]:chartFields[chart]}} select={openWorkout}/>{chart==='rm'&&<p className="muted">Estimación {prefs.formula} para series de hasta 10 repeticiones con una carga compatible.</p>}</section>
    {trends.length>0&&<section className="panel page-panel"><h2>Tendencias</h2><p className="muted" style={{marginBottom:8}}>Cambio entre la primera y última de {prefs.trendSamples||3} sesiones compatibles. Umbral del {prefs.trendThreshold||5} %.</p><div className="stack">{trends.map(t=><div className="list-row" key={t.label}><span>{t.label} · {t.trend}</span><b>{num(t.change,1)} %</b></div>)}</div></section>}
    {!!points.length&&<section className="panel page-panel"><h2>Sesiones</h2><div className="stack">{[...points].reverse().slice(0,50).map((p:Data)=><button className="list-row" key={p.id} onClick={()=>openWorkout(p.id)}><span>{dateLabel(p.date)}<small>{p.sets} series · {p.reps} reps en la mejor serie</small></span><b>{num(weight(p.load),1)} {weightUnit}</b></button>)}</div></section>}
+   <ExerciseRankHistory exercise={ex.sharedExercise||ex.id}/>
   </>:<>
    <div className="tiles" style={{marginBottom:14}}>{Object.entries({Entrenamientos:sessions.length,'Volumen externo':num(weight(sum('volume')),1)+' '+weightUnit,'Series efectivas':sum('sets'),Repeticiones:sum('reps'),'Duración media':sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}).map(([k,v])=><article className="panel tile" key={k}><span className="muted">{k}</span><b className="stat-number">{v}</b></article>)}</div>
    <section className="panel page-panel"><h2>Volumen por sesión</h2><Chart rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} fields={{volume:'Volumen ('+weightUnit+')'}} select={openWorkout}/></section><Anatomy sessions={sessions}/>
@@ -102,3 +106,30 @@ export default function Progress({page,id}:{page:string,id?:string}){
 }
 
 function FieldForReps({value,setValue}:{value:string,setValue:(v:string)=>void}){return <label className="check muted">Repeticiones <input type="number" min={1} max={100} value={value} onChange={event=>setValue(event.target.value)}/></label>}
+
+function ExerciseRankHistory({exercise}:{exercise:string}){
+ const {go}=useApp()
+ const summary=useRankedSummary()
+ const rule=summary?.rules.find(item=>item.exercise===exercise)
+ const score=summary?.scores.find(item=>item.scope==='exercise'&&item.subject===exercise)
+ const [open,setOpen]=useState(false)
+ const history=useRankedResource<{timeline:{date:string;points:number;rank:number}[];events:RankHome['events']}>(
+   'forge_ranked_exercise_history',{p_exercise:exercise},Boolean(rule&&open))
+ if(!rule)return null
+ const points=history.data?.timeline||[]
+ return <section className="panel page-panel">
+  <div className="card-header"><h2>Evolución competitiva</h2><RankTag score={score} provisional={rule.calibration==='provisional'}/></div>
+  {score?.record&&<p className="muted">Mejor serie válida · {markLabel(score.record)}</p>}
+  <details className="inline-details" onToggle={event=>setOpen(event.currentTarget.open)}>
+   <summary>Ver puntuación y ascensos</summary>
+   {history.error&&<p className="error" role="alert">{history.error}</p>}
+   {!history.data&&!history.error&&open&&<p role="status">Cargando evolución…</p>}
+   {!!points.length&&<Chart rows={points} fields={{points:'Puntuación competitiva'}}/>}
+   {history.data&&!points.length&&<p className="muted">Aún faltan marcas compatibles registradas en días distintos.</p>}
+   {history.data?.events.map(event=><div className="list-row" key={event.id}>
+    <span>{dateLabel(event.captured.slice(0,10))}<small>{rankInfo(event.before_rank).label} → {rankInfo(event.after_rank).label}</small></span><b>{event.after_points} pts</b>
+   </div>)}
+   <button className="button secondary" onClick={()=>go('ranking/rangos')}>Ver todos mis rangos</button>
+  </details>
+ </section>
+}

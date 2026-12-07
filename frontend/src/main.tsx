@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Activity,Bell,CalendarDays,ChartNoAxesCombined,ChevronDown,ChevronRight,ClipboardList,Dumbbell,Flame,House,LogIn,Menu,PanelLeftClose,PanelLeftOpen,Plus,Settings,Target,Trophy,UserRound,WifiOff,X,Zap} from 'lucide-react'
 import {api,ApiError,AppContext,Data,defaults,Field,Modal,Row,Store,uuid} from './core'
 import Dashboard from './Dashboard'
+import {invalidateRanks} from './olympus/service'
 import {cloudEnabled,supabase} from './services/supabase'
 import './style.css'
 import './forge2.css'
@@ -13,6 +14,7 @@ const Routines=lazy(()=>import('./Routines'))
 const Progress=lazy(()=>import('./Progress'))
 const Personal=lazy(()=>import('./Personal'))
 const Community=lazy(()=>import('./Community'))
+const Celebration=lazy(()=>import('./olympus/Celebration'))
 const SettingsPage=lazy(()=>import('./Settings'))
 
 const navigation=[
@@ -109,10 +111,15 @@ function App(){
    if(!authorize())throw new ApiError(401,'Inicia sesión para guardar tus datos')
    const next=await api('/records/'+kind+'/'+(row?.id||uuid()),'PUT',{revision:row?.revision||0,data,operation})
    setStore(previous=>({...previous,[kind]:[next,...(previous[kind]||[]).filter((entry:Row)=>entry.id!==next.id)]}))
+   if(cloudEnabled&&account.userId&&kind==='workout'&&next.data.ended)invalidateRanks(account.userId,next.id)
    if(refresh) await reload()
    return next
  }
- async function remove(kind:string,row:Row){await api('/records/'+kind+'/'+row.id+'?revision='+row.revision,'DELETE');await reload()}
+ async function remove(kind:string,row:Row){
+   await api('/records/'+kind+'/'+row.id+'?revision='+row.revision,'DELETE')
+   if(cloudEnabled&&account.userId&&kind==='workout')invalidateRanks(account.userId)
+   await reload()
+ }
  const logout=async()=>{try{await api('/logout','POST');await identify();go('')}catch(e){notify(e.message)}}
  const [page,id]=route
  const active=store.workout?.find((r:Row)=>!r.data.ended)
@@ -159,6 +166,7 @@ function App(){
     </div>
     <nav className="mobile-nav" aria-label="Principal">{mobileSections.map(([label,key,Icon])=><Nav key={key} {...{label,section:key,Icon,page:section,go}}/>)}</nav>
   </div>
+  {cloudEnabled&&user&&account.userId&&<Suspense fallback={null}><Celebration key={account.userId} recording={page==='entrenar'&&Boolean(id&&active?.id===id)}/></Suspense>}
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
   {toast&&<div className="toast" role="status">{toast}<button className="icon-button" aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={16}/></button></div>}
   {auth&&<Auth recovery={recovery} configured={cloudEnabled||account.configured} enabled={account.setupCode} loaded={loaded} invited={inviteMode} toggleInvite={()=>setInviteMode(p=>!p)} close={()=>{setAuth(false);setRecovery(false)}} onDone={async()=>{await identify();setInviteMode(false);setAuth(false);setRecovery(false);if(invitationCode()||location.search.includes('recovery='))go('perfil');notify('Sesión iniciada')}}/>}
