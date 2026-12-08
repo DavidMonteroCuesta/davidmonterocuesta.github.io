@@ -4,27 +4,12 @@ import {Modal,useAction,useApp} from '../core'
 import {rpc} from '../services/supabase'
 import {RankBadge,TitleBadge} from './RankArt'
 import {markLabel,rankInfo,rarities,type Promotion,type Title} from './model'
+import {sound} from './effects'
 import {rankedUpdate} from './service'
 
 type Inbox={events:Promotion[];titles:Title[]}
 const particles=Array.from({length:12},(_,index)=>({angle:index*30,radius:index%2===0?102:73}))
 
-function sound(rank:number){
-  try{
-    const audio=new AudioContext()
-    if(audio.state!=='running'){void audio.close();return}
-    const oscillator=audio.createOscillator()
-    const gain=audio.createGain()
-    oscillator.type=rank>=31?'triangle':'sine'
-    oscillator.frequency.setValueAtTime(264+12*rank,audio.currentTime)
-    oscillator.frequency.exponentialRampToValueAtTime(550+18*rank,audio.currentTime+.28)
-    gain.gain.setValueAtTime(.06,audio.currentTime)
-    gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.34)
-    oscillator.connect(gain);gain.connect(audio.destination)
-    oscillator.onended=()=>void audio.close()
-    oscillator.start();oscillator.stop(audio.currentTime+.36)
-  }catch{/* Unsupported audio must not block a celebration. */}
-}
 
 export default function Celebration({recording}:{recording:boolean}){
   const {userId,prefs,exercises,store,go}=useApp()

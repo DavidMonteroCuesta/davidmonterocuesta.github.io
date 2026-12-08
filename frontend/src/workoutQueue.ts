@@ -28,7 +28,10 @@ export async function writeOperation(user:string|number,workout:string,operation
    const store=transaction.objectStore('pending')
    if(operation)store.put(operation,storageKey(user,workout))
    else store.delete(storageKey(user,workout))
-   transaction.oncomplete=()=>resolve()
+   transaction.oncomplete=()=>{
+     window.dispatchEvent(new CustomEvent('forge:local-workout',{detail:{user,workout}}))
+     resolve()
+   }
    transaction.onabort=transaction.onerror=()=>reject(transaction.error)
  })
 }
@@ -42,4 +45,22 @@ export async function loadOperation(user:string|number,username:string,workout:s
  await writeOperation(user,workout,entry)
  localStorage.removeItem(legacyKey)
  return entry
+}
+
+export async function pendingNewWorkouts(user:string|number){
+ const db=await openDatabase()
+ return new Promise<{id:string;data:Data;revision:number}[]>((resolve,reject)=>{
+  const rows:{id:string;data:Data;revision:number}[]=[]
+  const prefix=String(user)+':'
+  const range=IDBKeyRange.bound(prefix,prefix+'\uffff')
+  const request=db.transaction('pending','readonly').objectStore('pending').openCursor(range)
+  request.onsuccess=()=>{
+   const cursor=request.result
+   if(!cursor){resolve(rows);return}
+   const value=cursor.value as WorkoutOperation
+   if(value.revision===0)rows.push({id:String(cursor.key).slice(prefix.length),data:value.data,revision:0})
+   cursor.continue()
+  }
+  request.onerror=()=>reject(request.error)
+ })
 }

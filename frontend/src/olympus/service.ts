@@ -5,7 +5,7 @@ import {type RankHome,type Rule,type Score} from './model'
 
 export const rankedUpdate='forge:ranked-workout'
 type Resource<T>={data?:T;error?:string}
-type Summary={scores:Score[];rules:Pick<Rule,'exercise'|'calibration'>[]}
+type Summary={scores:Score[];rules:Pick<Rule,'exercise'|'calibration'|'model'>[]}
 const summaries=new Map<number,{expires:number;data:Promise<Summary>}>()
 
 export function invalidateRanks(owner:number,workout?:string){

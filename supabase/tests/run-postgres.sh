@@ -16,4 +16,5 @@ for migration in supabase/migrations/*.sql; do
 done
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/permissions.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/olympus.sql
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/beyond.sql
 echo 'PostgreSQL: migraciones y comprobaciones de aislamiento aprobadas'

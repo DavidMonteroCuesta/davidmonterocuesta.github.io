@@ -1,12 +1,15 @@
-import {useState} from 'react'
+import {lazy,Suspense,useState} from 'react'
 import {Archive,ArrowDown,ArrowUp,ClipboardList,Copy,Play,Plus,Trash2} from 'lucide-react'
 import {Data,Empty,Field,Modal,PageTitle,quantity,Row,Sport,useAction,useApp,uuid} from './core'
 import {PickExercise} from './Library'
 
+import {cloudEnabled} from './services/supabase'
+const SendPlan=lazy(()=>import('./beyond/Sharing').then(module=>({default:module.SendPlan})))
 const weekdays=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 export default function Routines(){
  const {store,exercises,authorize,save,go,notify}=useApp()
  const {busy,run}=useAction()
+ const [sharing,setSharing]=useState<Row>()
  const [editing,setEditing]=useState<Row>(null)
  const [archived,setArchived]=useState(false)
  const rows=(store.routine||[]).filter((r:Row)=>Boolean(r.data.archived)===archived)
@@ -15,7 +18,8 @@ export default function Routines(){
   <PageTitle title="Rutinas" description="Organiza tus ejercicios, descansos y días de entrenamiento." action={<button className="button primary" onClick={()=>authorize()&&setEditing({id:uuid(),revision:0,data:{name:'',exercises:[],days:[]}})}><Plus size={16}/> Crear rutina</button>}/>
   <div className="toolbar"><button className={'button '+(!archived?'primary':'secondary')} onClick={()=>setArchived(false)}>Activas</button><button className={'button '+(archived?'primary':'secondary')} onClick={()=>setArchived(true)}>Archivadas</button></div>
   {!rows.length&&<div className="panel"><Empty icon={ClipboardList} title={archived?'Sin rutinas archivadas':'Aún no tienes rutinas'}>Crea una rutina para guardar tus ejercicios y repetirlos en futuras sesiones.</Empty></div>}
-  {plans.map(plan=><section className="page-panel panel" key={plan}><h2>{plan}</h2><div className="tiles">{rows.filter((r:Row)=>(r.data.plan||'Sin plan')===plan).map((r:Row)=><article className="tile panel" key={r.id}><h3>{r.data.name}</h3>{r.data.description&&<p className="muted">{r.data.description}</p>}<span className="muted">{r.data.exercises.length} ejercicios · {(r.data.days||[]).map((d:number)=>weekdays[d]).join(', ')||'Sin días asignados'}</span><div className="actions">{!archived&&<button className="button primary" onClick={()=>go('entrenar?rutina='+r.id)}><Play size={14}/> Iniciar</button>}<button className="button secondary" onClick={()=>setEditing(r)}>Editar</button></div></article>)}</div></section>)}
+  {plans.map(plan=><section className="page-panel panel" key={plan}><h2>{plan}</h2><div className="tiles">{rows.filter((r:Row)=>(r.data.plan||'Sin plan')===plan).map((r:Row)=><article className="tile panel" key={r.id}><h3>{r.data.name}</h3>{r.data.description&&<p className="muted">{r.data.description}</p>}<span className="muted">{r.data.exercises.length} ejercicios · {(r.data.days||[]).map((d:number)=>weekdays[d]).join(', ')||'Sin días asignados'}</span><div className="actions">{!archived&&<button className="button primary" onClick={()=>go('entrenar?rutina='+r.id)}><Play size={14}/> Iniciar</button>}<button className="button secondary" onClick={()=>setEditing(r)}>Editar</button>{cloudEnabled&&<button className="button secondary" onClick={()=>setSharing(r)}>Compartir</button>}</div></article>)}</div></section>)}
+  {sharing&&<Suspense><SendPlan kind="routine" row={sharing} close={()=>setSharing(undefined)}/></Suspense>}
   {editing&&<RoutineEditor key={editing.id} row={editing} exercises={exercises} busy={busy} close={()=>setEditing(null)} commit={(data:Data,duplicate=false)=>run(async()=>{await save('routine',data,duplicate?undefined:editing);setEditing(null);notify('Rutina guardada')})}/>}
  </>
 }

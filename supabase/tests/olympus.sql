@@ -8,7 +8,7 @@ insert into forge_private.members(uid,id,username) overriding system value value
 
 do $$
 begin
- if (select count(*) from forge_ranked.divisions)<>34 or (select count(*) from forge_ranked.titles)<>56
+ if (select count(*) from forge_ranked.divisions)<>34 or (select count(*) from forge_ranked.titles where id not like 'duel-%')<>56
    or (select count(*) from forge_ranked.exercise_rules where version=1)<>186 then
    raise exception 'Catálogo competitivo incorrecto';
  end if;

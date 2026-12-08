@@ -2,12 +2,15 @@ import React,{lazy,Suspense,useCallback,useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,Bell,CalendarDays,ChartNoAxesCombined,ChevronDown,ChevronRight,ClipboardList,Dumbbell,Flame,House,LogIn,Menu,PanelLeftClose,PanelLeftOpen,Plus,Settings,Target,Trophy,UserRound,WifiOff,X,Zap} from 'lucide-react'
 import {api,ApiError,AppContext,Data,defaults,Field,Modal,Row,Store,uuid} from './core'
-import Dashboard from './Dashboard'
 import {invalidateRanks} from './olympus/service'
-import {cloudEnabled,supabase} from './services/supabase'
+import {cloudEnabled,rpc,supabase} from './services/supabase'
 import './style.css'
 import './forge2.css'
+import './beyond/beyond.css'
+import ActiveDock from './beyond/ActiveDock'
+import {pendingNewWorkouts,writeOperation} from './workoutQueue'
 
+const Dashboard=lazy(()=>import('./Dashboard'))
 const Library=lazy(()=>import('./Library'))
 const Train=lazy(()=>import('./Train'))
 const Routines=lazy(()=>import('./Routines'))
@@ -15,16 +18,30 @@ const Progress=lazy(()=>import('./Progress'))
 const Personal=lazy(()=>import('./Personal'))
 const Community=lazy(()=>import('./Community'))
 const Celebration=lazy(()=>import('./olympus/Celebration'))
+const Programs=lazy(()=>import('./beyond/Programs'))
+const Recovery=lazy(()=>import('./beyond/Recovery'))
+const MuscleMap=lazy(()=>import('./beyond/MuscleMap'))
+const PlateCalculator=lazy(()=>import('./beyond/PlateCalculator'))
+const Duels=lazy(()=>import('./beyond/Duels'))
+const Missions=lazy(()=>import('./beyond/Missions'))
+const Cosmetics=lazy(()=>import('./beyond/Cosmetics'))
+const Sharing=lazy(()=>import('./beyond/Sharing'))
+const DashboardModules=lazy(()=>import('./beyond/DashboardModules'))
 const SettingsPage=lazy(()=>import('./Settings'))
 
 const navigation=[
  ['Inicio','',House],['Entrenar','entrenar',Dumbbell],['Rutinas','rutinas',ClipboardList],['Ejercicios','ejercicios',Activity],
- ['Progreso','progreso',ChartNoAxesCombined],['Ranking','ranking',Trophy],['Perfil','perfil',UserRound],['Calendario','calendario',CalendarDays],['Evolución física','evolucion',Flame],['Récords','records',Trophy],['Objetivos','objetivos',Target],['Configuración','configuracion',Settings],
+ ['Progreso','progreso',ChartNoAxesCombined],['Competir','ranking',Trophy],['Perfil','perfil',UserRound],['Calendario','calendario',CalendarDays],['Evolución física','evolucion',Flame],['Récords','records',Trophy],['Objetivos','objetivos',Target],['Configuración','configuracion',Settings],
+ ['Programas','programas',ClipboardList],['Calculadora','discos',Plus],['Mapa muscular','mapa-muscular',Activity],
+ ['Recuperación','recuperacion',Flame],['Duelos','duelos',Trophy],['Misiones','misiones',Target],
+ ['Personalización','personalizacion',UserRound],['Planes compartidos','compartidos',ClipboardList],
 ] as const
 const mobileSections=[navigation[0],navigation[4],navigation[1],navigation[5],navigation[6]]
-const progressPages=['progreso','calendario','evolucion','records']
-const trainingPages=['entrenar','rutinas','ejercicios']
-const profilePages=['perfil','objetivos','configuracion']
+const progressPages=['progreso','mapa-muscular','calendario','evolucion','records',...(cloudEnabled?['recuperacion']:[])]
+const trainingPages=['entrenar','rutinas',...(cloudEnabled?['programas','compartidos']:[]),'ejercicios','discos']
+const profilePages=['perfil',...(cloudEnabled?['personalizacion']:[]),'objetivos','configuracion']
+const competitivePages=['ranking',...(cloudEnabled?['duelos','misiones']:[])]
+const sideSections=[['Inicio',['']],['Entrenar',trainingPages],['Progreso',progressPages],['Competir',competitivePages],['Perfil',profilePages]] as const
 const invitationCode=()=>new URLSearchParams(location.hash.slice(1)).get('invitacion')||new URLSearchParams(location.search).get('invitacion')||''
 const current=()=>window.location.pathname.replace(/^\/+|\/+$/g,'').split('/')
 
@@ -35,6 +52,8 @@ function App(){
  const [account,setAccount]=useState<Data>({})
  const [auth,setAuth]=useState(false)
  const [recovery,setRecovery]=useState(false)
+ const [news,setNews]=useState(false)
+ const [rankStatus,setRankStatus]=useState('')
  const [menu,setMenu]=useState(false)
  const [collapsed,setCollapsed]=useState(false)
  const [keyboard,setKeyboard]=useState(false)
@@ -74,11 +93,20 @@ function App(){
  const exercises=[...catalog.map(ex=>changed.get(ex.id)||ex),...(store.exercise||[]).filter((row:Row)=>!row.id.startsWith('ex-')).map((row:Row)=>({...row.data,id:row.id}))] as Data[]
  const go=(page:string)=>{history.pushState({},'','/'+page);setRoute(current());setMenu(false);window.scrollTo(0,0)}
  const notify=useCallback((message:string)=>setToast(message),[])
- const reload=useCallback(async()=>setStore(await api('/state')),[])
+ const reload=useCallback(async(owner?:string|number)=>{
+   const next=await api('/state')
+   const current=await supabase?.auth.getSession()
+   const uid=owner||current?.data.session?.user.id
+   if(uid){
+     const queued=await pendingNewWorkouts(uid).catch(()=>[])
+     next.workout=[...queued.filter(row=>!next.workout?.some((saved:Row)=>saved.id===row.id)),...(next.workout||[])]
+   }
+   setStore(next)
+ },[])
  const identify=useCallback(async()=>{
    const value=await api('/account')
    setAccount(previous=>{if(previous.userId!==value.userId)setStore({});return value})
-   if(value.user)await reload()
+   if(value.user)await reload(value.uid||value.userId)
    else setStore({})
  },[reload])
  useEffect(()=>{
@@ -111,14 +139,27 @@ function App(){
    if(!authorize())throw new ApiError(401,'Inicia sesión para guardar tus datos')
    const next=await api('/records/'+kind+'/'+(row?.id||uuid()),'PUT',{revision:row?.revision||0,data,operation})
    setStore(previous=>({...previous,[kind]:[next,...(previous[kind]||[]).filter((entry:Row)=>entry.id!==next.id)]}))
-   if(cloudEnabled&&account.userId&&kind==='workout'&&next.data.ended)invalidateRanks(account.userId,next.id)
-   if(refresh) await reload()
+   if(cloudEnabled&&account.userId&&kind==='workout'&&next.data.ended){
+     const owner=account.userId
+     void rpc('forge_beyond_sync').then(status=>{
+       if(status.ranked==='confirmed'){setRankStatus('');invalidateRanks(owner,next.id)}
+       else setRankStatus('Entrenamiento guardado · puntuación pendiente')
+     }).catch(()=>setRankStatus('Entrenamiento guardado · comprobación competitiva pendiente'))
+   }
+   if(refresh) await reload().catch(()=>notify('Guardado. La actualización de la vista se reintentará al recuperar la conexión.'))
    return next
+ }
+ async function stageWorkout(data:Data){
+   if(!authorize())throw new ApiError(401,'Inicia sesión')
+   const row={id:uuid(),data,revision:0}
+   await writeOperation(account.uid||account.userId,row.id,{id:uuid(),data,revision:0})
+   setStore(previous=>({...previous,workout:[row,...(previous.workout||[])]}))
+   return row
  }
  async function remove(kind:string,row:Row){
    await api('/records/'+kind+'/'+row.id+'?revision='+row.revision,'DELETE')
    if(cloudEnabled&&account.userId&&kind==='workout')invalidateRanks(account.userId)
-   await reload()
+   await reload().catch(()=>notify('Eliminado. La vista se actualizará al recuperar la conexión.'))
  }
  const logout=async()=>{try{await api('/logout','POST');await identify();go('')}catch(e){notify(e.message)}}
  const [page,id]=route
@@ -127,19 +168,38 @@ function App(){
  const title=navigation.find(([,key])=>key===page)?.[0]||'Inicio'
  const openWorkout=(session:string)=>go('entrenar/'+session)
  const communityPages=['ranking','perfil','notificaciones']
- const section=progressPages.includes(page)?'progreso':trainingPages.includes(page)?'entrenar':profilePages.includes(page)?'perfil':page
- const tabs=section==='progreso'?progressPages:section==='entrenar'&&!id?trainingPages:section==='perfil'&&user?profilePages:[]
- const view=communityPages.includes(page)?<Community page={page} id={id}/>:page==='ejercicios'?<Library/>:page==='entrenar'?<Train id={id}/>:page==='rutinas'?<Routines/>:page==='progreso'||page==='records'?<Progress page={page} id={id}/>:['calendario','evolucion','objetivos'].includes(page)?<Personal page={page}/>:page==='configuracion'?<SettingsPage/>:<Dashboard/>
- return <AppContext.Provider value={{store,exercises,prefs,user,userId:account.userId,draftOwner:account.uid||account.userId,go,save,remove,reload,notify,authorize,openWorkout,install,refreshAccount:identify}}>
-  <div className={'shell forge-shell '+(collapsed?'is-collapsed ':'')+(keyboard?'has-keyboard':'')}>
+ const section=progressPages.includes(page)?'progreso':trainingPages.includes(page)?'entrenar':profilePages.includes(page)?'perfil':competitivePages.includes(page)?'ranking':page
+ const dock=Boolean(user&&active&&(page!=='entrenar'||id!==active.id))
+ useEffect(()=>{
+   if(!cloudEnabled||!account.userId||!online)return
+   const owner=account.userId
+   const retry=()=>void rpc('forge_beyond_sync').then(result=>{
+     setRankStatus(result.ranked==='pending'?'Puntuación competitiva pendiente de procesamiento':'')
+     if(result.ranked==='confirmed')invalidateRanks(owner)
+   }).catch(()=>{})
+   if(rankStatus){const timer=window.setInterval(retry,30_000);return()=>window.clearInterval(timer)}
+   retry()
+ },[account.userId,online,Boolean(rankStatus)])
+ const tabs=section==='progreso'?progressPages:section==='entrenar'&&!id?trainingPages:section==='perfil'&&user?profilePages:section==='ranking'&&cloudEnabled&&user?competitivePages:[]
+ const additions:Record<string,React.ReactNode>={
+   programas:<Programs/>,recuperacion:<Recovery/>,discos:<PlateCalculator/>,duelos:<Duels id={id}/>,
+   misiones:<Missions/>,personalizacion:<Cosmetics/>,compartidos:<Sharing/>,
+ }
+ const view=page==='mapa-muscular'?<MuscleMap/>:cloudEnabled&&additions[page]?additions[page]:
+  communityPages.includes(page)?<Community page={page} id={id}/>:page==='ejercicios'?<Library/>:page==='entrenar'?<Train id={id}/>:
+  page==='rutinas'?<Routines/>:page==='progreso'||page==='records'?<Progress page={page} id={id}/>:
+  ['calendario','evolucion','objetivos'].includes(page)?<Personal page={page}/>:page==='configuracion'?<SettingsPage/>:
+  <><Dashboard/>{cloudEnabled&&user&&<DashboardModules key={account.userId}/>}</>
+ return <AppContext.Provider value={{store,exercises,prefs,user,userId:account.userId,draftOwner:account.uid||account.userId,go,save,stageWorkout,remove,reload,notify,authorize,openWorkout,install,refreshAccount:identify}}>
+  <div className={'shell forge-shell '+(collapsed?'is-collapsed ':'')+(keyboard?'has-keyboard ':'')+(dock?'has-active-dock':'')}>
     {menu&&<button aria-label="Cerrar navegación" className="mobile-backdrop" onClick={()=>setMenu(false)}/>}
     <aside className={'sidebar '+(menu?'expanded':'')}>
       <a className="wordmark" href="/" onClick={e=>{e.preventDefault();go('')}}><span className="brand-icon"><Zap size={24} fill="currentColor" strokeWidth={1.5}/></span><span>{name}<small>REGISTRO DE ENTRENAMIENTO</small></span></a>
       <div className="side-nav">
-        <p>ENTRENAMIENTO</p>
-        {[0,1,2,3,4,7,8,9].map(index=>{const [label,key,Icon]=navigation[index];return <Nav key={key} {...{label,section:key,Icon,page,go}}/>})}
-        <p>COMUNIDAD</p>
-        {[5,6,10,11].map(index=>{const [label,key,Icon]=navigation[index];return <Nav key={key} {...{label,section:key,Icon,page,go}}/>})}
+        {sideSections.map(([label,keys])=><React.Fragment key={label}>
+          {label!=='Inicio'&&<p>{label.toUpperCase()}</p>}
+          {keys.map(key=>{const [text,,Icon]=navigation.find(([,value])=>value===key);return <Nav key={key} label={text} section={key} Icon={Icon} page={page} go={go}/>})}
+        </React.Fragment>)}
       </div>
       <div className="sidebar-bottom">
        <div className="connection"><i className={online?'':'offline'}/>{online?'Conexión activa':'Sin conexión'}</div>
@@ -160,13 +220,22 @@ function App(){
        </div>
       </header>
       <main className="content">
+       {rankStatus&&<div className="beyond-rank-status" role="status">{rankStatus}</div>}
+       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-3')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0</button>}
+       {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0</button>}
        {tabs.length>0&&<nav className="section-tabs" aria-label="Secciones">{tabs.map(key=>{const item=navigation.find(([,value])=>value===key);return <a key={key} className={key===page?'active':''} href={'/'+key} onClick={e=>{e.preventDefault();go(key)}}>{item?.[0]}</a>})}</nav>}
        <Suspense fallback={<div className="loading">Cargando…</div>}>{view}</Suspense>
       </main>
     </div>
+    {dock&&<ActiveDock row={active} open={()=>openWorkout(active.id)}/>}
     <nav className="mobile-nav" aria-label="Principal">{mobileSections.map(([label,key,Icon])=><Nav key={key} {...{label,section:key,Icon,page:section,go}}/>)}</nav>
   </div>
   {cloudEnabled&&user&&account.userId&&<Suspense fallback={null}><Celebration key={account.userId} recording={page==='entrenar'&&Boolean(id&&active?.id===id)}/></Suspense>}
+  {news&&<Modal title="FORGE 3.0 — Beyond Olympus" onClose={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>
+    <ul className="beyond-news-list"><li>Modo rápido, temporizador persistente y calculadora de discos.</li>
+     <li>Programas, mapa muscular y diario de recuperación.</li><li>Duelos privados, misiones, XP, planes compartidos y personalización del perfil.</li></ul>
+    <button className="button primary" onClick={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>Entendido</button>
+  </Modal>}
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
   {toast&&<div className="toast" role="status">{toast}<button className="icon-button" aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={16}/></button></div>}
   {auth&&<Auth recovery={recovery} configured={cloudEnabled||account.configured} enabled={account.setupCode} loaded={loaded} invited={inviteMode} toggleInvite={()=>setInviteMode(p=>!p)} close={()=>{setAuth(false);setRecovery(false)}} onDone={async()=>{await identify();setInviteMode(false);setAuth(false);setRecovery(false);if(invitationCode()||location.search.includes('recovery='))go('perfil');notify('Sesión iniciada')}}/>}

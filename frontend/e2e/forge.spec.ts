@@ -212,7 +212,7 @@ test('navegación y anchuras móviles sin desbordamiento',async({browser})=>{
    }
   }
   const nav=page.getByRole('navigation',{name:'Principal'})
-  for(const name of ['Inicio','Progreso','Entrenar','Ranking','Perfil'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible()
+  for(const name of ['Inicio','Progreso','Entrenar','Competir','Perfil'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible()
  }finally{await mobile.close()}
 })
 

@@ -1,3 +1,4 @@
+import {RankJourney,RankSimulator} from './beyond/RankJourney'
 import {RankTag} from './olympus/RankArt'
 import {markLabel,rankInfo,type RankHome} from './olympus/model'
 import {useRankedResource,useRankedSummary} from './olympus/service'
@@ -119,6 +120,8 @@ function ExerciseRankHistory({exercise}:{exercise:string}){
  const points=history.data?.timeline||[]
  return <section className="panel page-panel">
   <div className="card-header"><h2>Evolución competitiva</h2><RankTag score={score} provisional={rule.calibration==='provisional'}/></div>
+  <RankJourney score={score} calibration={rule.calibration}/>
+  {rule.model&&<RankSimulator exercise={exercise} model={rule.model}/>}
   {score?.record&&<p className="muted">Mejor serie válida · {markLabel(score.record)}</p>}
   <details className="inline-details" onToggle={event=>setOpen(event.currentTarget.open)}>
    <summary>Ver puntuación y ascensos</summary>

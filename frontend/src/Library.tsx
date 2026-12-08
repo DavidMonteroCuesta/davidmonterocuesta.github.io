@@ -32,7 +32,7 @@ export default function Library(){
  const {run,busy}=useAction()
  const [query,setQuery]=useState('')
  const deferred=useDeferredValue(query)
- const [filter,setFilter]=useState<Data>({})
+ const [filter,setFilter]=useState<Data>(()=>({group:new URLSearchParams(location.search).get('musculo')||''}))
  const [scope,setScope]=useState('all')
  const [compact,setCompact]=useState(false)
  const [limit,setLimit]=useState(24)

@@ -7,6 +7,7 @@ import {api,Data,dateLabel,Empty,Field,groups as muscles,localDate,Modal,num,Pag
 import {cloudEnabled} from './services/supabase'
 import {EquippedTitle} from './olympus/RankArt'
 
+const PlayerCard=lazy(()=>import('./beyond/Cosmetics').then(module=>({default:module.PlayerCard})))
 const RankedPage=lazy(()=>import('./olympus/RankedPage'))
 const path='/community'
 const areaLabels={workouts:'Entrenamientos',statistics:'Estadísticas y comparador',records:'Récords',routines:'Rutinas',activity:'Actividad social',achievements:'Logros',rankings:'Participación en rankings'}
@@ -69,13 +70,13 @@ function Athlete({id}:{id?:string}){
  const exercises=useApp().exercises
  return <Feedback error={resource.error} loading={!athlete}>
  {athlete&&<>
-  <article className="profile-hero">
+  {cloudEnabled?<Suspense fallback={<div className="loading">Cargando tarjeta…</div>}><PlayerCard athlete={athlete}/></Suspense>:<article className="profile-hero">
    {athlete.banner&&<img className="profile-banner" src={athlete.banner} alt=""/>}
    <div className="profile-identity"><Avatar person={athlete}/><div><h1>{athlete.display}</h1><EquippedTitle title={athlete.olympusTitle}/><p>@{athlete.username} · Desde {dateLabel(athlete.joined)}</p></div></div>
    {athlete.bio&&<p className="muted" style={{marginTop:9}}>{athlete.bio}</p>}
    {athlete.level&&<div className="profile-rank"><Award size={17}/> {athlete.rank} · Nivel {athlete.level}<progress aria-label="Progreso de experiencia" value={athlete.xp%200} max={200}/><small>{num(athlete.xp)} XP</small></div>}
    <div className="profile-values">{athlete.workouts!=null&&<span>{athlete.workouts} entrenos</span>}{athlete.records!=null&&<span>{athlete.records} récords</span>}</div>
-  </article>
+  </article>}
   <div className="toolbar">{self?<>{cloudEnabled&&<button className="button secondary" onClick={()=>go('perfil/titulos')}><Award size={16}/> Mis títulos</button>}<button className="button primary" disabled={!settings.data} onClick={()=>setEdit(true)}><Shield size={16}/> Editar perfil y privacidad</button>{settings.data?.admin&&<button className="button secondary" onClick={()=>setInvite(true)}><Plus size={16}/> Invitaciones de acceso</button>}<button className="button secondary" onClick={()=>go('configuracion')}>Ajustes e instalación</button></>:<button className="button primary" onClick={()=>go('ranking/comparar?atleta='+id)}><ChartNoAxesCombined size={17}/> Comparar progreso</button>}</div>
   <div className="community-grid">
    {athlete.badges&&<section className="panel community-card"><h2>Logros</h2>{athlete.badges.length?<div className="stack">{athlete.badges.map(badge=><div className="rank-row" key={badge.id}><span className="stat-icon green"><Medal size={18}/></span><b>{badge.label}</b></div>)}</div>:<Empty icon={Award} title="Tu primer logro está por llegar">Completa un entrenamiento para desbloquearlo.</Empty>}</section>}

@@ -19,7 +19,7 @@ export const fmtTime=(s:number)=>[Math.floor(s/60),Math.floor(s%60)].map(n=>Stri
 export const quantity=(value:any)=>value===''||value==null?undefined:Number(value)
 export {ApiError} from './services/errors'
 export {api} from './services/transport'
-export type Context={store:Store,exercises:Data[],prefs:Data,user:string,userId:number,draftOwner:string|number,go:(page:string)=>void,save:(kind:string,data:Data,row?:Row,refresh?:boolean,operation?:string)=>Promise<Row>,remove:(kind:string,row:Row)=>Promise<void>,reload:()=>Promise<void>,notify:(text:string)=>void,authorize:()=>boolean,openWorkout:(id:string)=>void, install:any, refreshAccount:()=>Promise<void>}
+export type Context={store:Store,exercises:Data[],prefs:Data,user:string,userId:number,draftOwner:string|number,go:(page:string)=>void,save:(kind:string,data:Data,row?:Row,refresh?:boolean,operation?:string)=>Promise<Row>,stageWorkout:(data:Data)=>Promise<Row>,remove:(kind:string,row:Row)=>Promise<void>,reload:()=>Promise<void>,notify:(text:string)=>void,authorize:()=>boolean,openWorkout:(id:string)=>void, install:any, refreshAccount:()=>Promise<void>}
 export const AppContext=createContext<Context>(null)
 export const useApp=()=>useContext(AppContext)
 export function Empty({icon:Icon=Dumbbell,title,children,action}:{icon?:any,title:string,children?:ReactNode,action?:ReactNode}){

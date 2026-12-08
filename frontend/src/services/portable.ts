@@ -42,7 +42,7 @@ export async function restoreBackup(file:File){
         if(!bytes||bytes[0]!==255||bytes[1]!==216)throw new Error()
       }
     }
-  }catch{throw new ApiError(422,'Formato de copia FORGE 2.1 inválido. Para SQLite usa el procedimiento de migración.')}
+  }catch{throw new ApiError(422,'Formato de copia FORGE inválido. Para SQLite usa el procedimiento de migración.')}
   const current=await session()
   if(!current)throw new ApiError(401,'Inicia sesión para restaurar')
   const staged:string[]=[]

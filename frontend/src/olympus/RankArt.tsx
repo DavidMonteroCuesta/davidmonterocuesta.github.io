@@ -17,7 +17,7 @@ export function SeasonBadge({season,rank}:{season:string;rank:number}){
 }
 export function TitleBadge({title,size=42,locked=false}:{title:Title;size?:number;locked?:boolean}){
   return <svg className={'olympus-badge '+(locked?'olympus-locked':'')} viewBox="0 0 128 128" width={size} height={size} aria-hidden="true">
-    <use href={'/olympus-badges.svg#title-'+title.id}/>
+    <use href={(title.id.startsWith('duel-')?'/beyond-art.svg':'/olympus-badges.svg')+'#title-'+title.id}/>
   </svg>
 }
 export function EquippedTitle({title}:{title?:Title}){

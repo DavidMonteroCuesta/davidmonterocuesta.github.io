@@ -1,9 +1,10 @@
 import CustomSelect, {selectOptions} from './components/CustomSelect'
 import {PrivatePhoto} from './services/PrivatePhoto'
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {ArrowLeft,ArrowRight,CalendarDays,Camera,Copy,Dumbbell,Plus,Scale,Target,Trash2,Trophy} from 'lucide-react'
 import {api,Data,dateLabel,Empty,Field,fold,groups,localDate,Modal,num,PageTitle,quantity,Row,shift,useAction,useApp,uuid} from './core'
 import {Chart} from './Progress'
+import {programLink,programSchedule,type ScheduledSlot} from './beyond/programModel'
 const headings=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 const measures=['Peso','Altura','Grasa corporal','Masa muscular','Cintura','Pecho','Cadera','Bíceps izquierdo','Bíceps derecho','Antebrazo izquierdo','Antebrazo derecho','Muslo izquierdo','Muslo derecho','Gemelo izquierdo','Gemelo derecho']
 const categories=['Frontal','Lateral','Trasera','Personalizada']
@@ -23,6 +24,8 @@ function Calendar(){
  const [query,setQuery]=useState('')
  const [historyFilter,setHistoryFilter]=useState('all')
  const [limit,setLimit]=useState(25)
+ const [reprogram,setReprogram]=useState<ScheduledSlot>()
+ const [newDate,setNewDate]=useState('')
  const [planner,setPlanner]=useState(false)
  const [routine,setRoutine]=useState('')
  const [confirm,setConfirm]=useState<Row>(null)
@@ -30,6 +33,7 @@ function Calendar(){
  const records=store.analytics?.records||[]
  const workouts:Row[]=store.workout||[]
  const routines:Row[]=(store.routine||[]).filter((r:Row)=>!r.data.archived)
+ const programSlots=useMemo(()=>programSchedule((store.program||[]).filter(row=>['active','complete'].includes(row.data.status)),store.workout),[store.program,store.workout])
  const planned=(day:string)=>{
    const date=new Date(day+'T12:00Z')
    const explicit=(store.schedule||[]).filter((r:Row)=>r.data.date===day)
@@ -39,7 +43,7 @@ function Calendar(){
  const activities=(day:string)=>{
    const list=sessions.filter((s:Data)=>s.date===day)
    const measurement=(store.measurement||[]).filter((r:Row)=>r.data.date===day)
-   return {list,measurement,records:records.filter((r:Data)=>r.date===day),plans:planned(day)}
+   return {list,measurement,records:records.filter((r:Data)=>r.date===day),plans:planned(day),programs:programSlots.filter(slot=>slot.date===day)}
  }
  const first=view==='week'?selected:selected.slice(0,7)+'-01'
  const offset=(new Date(first+'T12:00Z').getUTCDay()+(prefs.firstDay==='Domingo'?0:6))%7
@@ -59,15 +63,21 @@ function Calendar(){
   <div className="toolbar">{Object.entries({month:'Mes',week:'Semana',list:'Agenda'}).map(([v,label])=><button key={v} className={'button '+(view===v?'primary':'secondary')} onClick={()=>setView(v)}>{label}</button>)}</div>
   <div className="calendar-summary"><strong>{monthCount} entrenos este mes</strong><span>● Hecho</span><span>● Planificado</span><span>● Récord</span></div>
   {view!=='list'&&<section className="panel page-panel"><div className="actions flush" style={{marginBottom:12}}><button className="icon-button" aria-label="Periodo anterior" onClick={()=>move(-1)}><ArrowLeft size={16}/></button><h3 style={{textTransform:'capitalize'}}>{new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(selected+'T12:00Z'))}</h3><div className="actions"><button className="button secondary" onClick={()=>setSelected(today)}>Hoy</button><button className="icon-button" aria-label="Periodo siguiente" onClick={()=>move(1)}><ArrowRight size={16}/></button></div></div><div className="calendar">{labels.map(d=><span key={d}>{d}</span>)}{Array.from({length:view==='week'?7:42},(_,i)=>{
-   const date=shift(spanStart,i);const {list,measurement,plans,records}=activities(date)
-   return <button key={date} aria-label={[dateLabel(date),list.length?'Entreno completado':'',plans.length?'Planificación':'',records.length?'Récord':''].filter(Boolean).join(' · ')} aria-pressed={selected===date} className={'day '+(selected===date?'selected ':'')+(date.slice(0,7)!==selected.slice(0,7)?'outside':'')} onClick={()=>setSelected(date)}><b>{Number(date.slice(8))}</b>{list.length>0&&<small>● <i>{list.some((s:Data)=>s.cardio||s.distance)?'Cardio':'Entreno'}</i></small>}{plans.length>0&&<small style={{color:plans.find(plan=>plan.routine?.data.color)?.routine.data.color||'#80b8f5'}}>● <i>{plans.some(p=>p.routine)?'Rutina':'Descanso'}</i></small>}{measurement.length>0&&<small style={{color:'#b599fb'}}>● <i>Medida</i></small>}{records.length>0&&<small style={{color:'#f4ab69'}}>● <i>Récord</i></small>}</button>
+   const date=shift(spanStart,i);const {list,measurement,plans,records,programs}=activities(date)
+   return <button key={date} aria-label={[dateLabel(date),list.length?'Entreno completado':'',plans.length||programs.length?'Planificación':'',records.length?'Récord':''].filter(Boolean).join(' · ')} aria-pressed={selected===date} className={'day '+(selected===date?'selected ':'')+(date.slice(0,7)!==selected.slice(0,7)?'outside':'')} onClick={()=>setSelected(date)}><b>{Number(date.slice(8))}</b>{list.length>0&&<small>● <i>{list.some((s:Data)=>s.cardio||s.distance)?'Cardio':'Entreno'}</i></small>}{plans.length>0&&<small style={{color:plans.find(plan=>plan.routine?.data.color)?.routine.data.color||'#80b8f5'}}>● <i>{plans.some(p=>p.routine)?'Rutina':'Descanso'}</i></small>}{programs.length>0&&<small>● <i>Programa</i></small>}{measurement.length>0&&<small style={{color:'#b599fb'}}>● <i>Medida</i></small>}{records.length>0&&<small style={{color:'#f4ab69'}}>● <i>Récord</i></small>}</button>
   })}</div></section>}
   <section className="panel page-panel"><h2>Actividad del {dateLabel(selected)}</h2>{view==='list'&&<Field label="Selecciona día"><input type="date" value={selected} onChange={e=>e.target.value&&setSelected(e.target.value)}/></Field>}<div className="stack">
    {day.plans.map((p,i)=><div className="list-row" key={p.row?.id||p.routine?.id||i}><CalendarDays size={16}/><span><b>{p.routine?.data.name||'Descanso'}</b><small>{p.row?'Planificación puntual':'Rutina semanal'}</small></span>{p.routine&&<button className="button primary" onClick={()=>go('entrenar?rutina='+p.routine.id)}>Iniciar</button>}{p.row&&<button className="icon-button danger" disabled={busy} aria-label="Quitar planificación" onClick={()=>run(()=>remove('schedule',p.row))}><Trash2 size={15}/></button>}</div>)}
+   {day.programs.map(slot=><div className="list-row" key={slot.program.id+':'+slot.id}><CalendarDays size={16}/>
+    <span><b>{routines.find(routine=>routine.id===slot.routine)?.data.name||(slot.routine?'Rutina no disponible':'Descanso')}</b>
+     <small>{slot.program.data.name} · Semana {slot.index+1} · {slot.session?'Completada':slot.date!==slot.original?'Reprogramada':slot.routine?'Pendiente':'Planificado'}</small></span>
+    {slot.session?<button className="button secondary" onClick={()=>openWorkout(slot.session.id)}>Ver sesión</button>:slot.routine&&<button className="button primary" onClick={()=>go(programLink(slot))}>Iniciar</button>}
+    {!slot.session&&<button className="button secondary" onClick={()=>{setReprogram(slot);setNewDate(slot.date)}}>Mover</button>}
+   </div>)}
    {day.list.map((s:Data)=><button className="list-row" key={s.id} onClick={()=>openWorkout(s.id)}><Dumbbell size={16}/><span>{s.name}</span><b>{s.sets} series</b></button>)}
    {day.measurement.map((r:Row)=><button className="list-row" key={r.id} onClick={()=>go('evolucion')}><Scale size={16}/><span>Registro corporal</span>{r.data.values?.Peso!=null&&<b>{num(r.data.values.Peso,1)} kg</b>}</button>)}
    {!!day.records.length&&<button className="list-row" onClick={()=>go('records')}><Trophy size={16}/><span>{day.records.length} récords en esta fecha</span></button>}
-   {!day.plans.length&&!day.list.length&&!day.measurement.length&&!day.records.length&&<Empty icon={CalendarDays} title="Sin actividad para este día"/>}
+   {!day.plans.length&&!day.list.length&&!day.measurement.length&&!day.records.length&&!day.programs.length&&<Empty icon={CalendarDays} title="Sin actividad para este día"/>}
   </div></section>
   <section className="panel page-panel"><h2>Historial de entrenamientos</h2><div className="toolbar"><input type="search" aria-label="Buscar entrenamientos" placeholder="Buscar por nombre" value={query} onChange={e=>setQuery(e.target.value)}/><CustomSelect aria-label="Tipo de entrenamiento" value={historyFilter} onValueChange={setHistoryFilter} options={[{value:"all",label:"Todos"}, {value:"strength",label:"Fuerza"}, {value:"cardio",label:"Cardio"}]}/></div><div className="stack">{history.slice(0,limit).map((s:Data)=><div className="list-row" key={s.id}><button className="text-button" onClick={()=>openWorkout(s.id)}>{s.name}</button><span><small>{dateLabel(s.date)} · {s.sets} series</small></span><button aria-label={'Duplicar '+s.name} className="icon-button" onClick={()=>go('entrenar?duplicar='+s.id)}><Copy size={15}/></button><button aria-label={'Eliminar '+s.name} className="icon-button danger" onClick={()=>setConfirm(workouts.find(r=>r.id===s.id))}><Trash2 size={15}/></button></div>)}{!history.length&&<Empty icon={Dumbbell} title="Sin entrenamientos registrados"/>}{history.length>limit&&<button className="button secondary" onClick={()=>setLimit(limit+25)}>Ver más sesiones</button>}</div></section>
   <section className="panel page-panel"><h2>Actividad de los últimos 12 meses</h2><p className="muted" style={{marginBottom:9}}>{[...yearActivity.keys()].filter(date=>date>=shift(today,-364)&&date<=today).length} días con entrenamientos</p><div className="activity-heatmap">{Array.from({length:365},(_,index)=>{
@@ -77,6 +87,12 @@ function Calendar(){
       aria-label={dateLabel(date)+': '+count+' sesiones'} title={dateLabel(date)+' · '+count+' sesiones'} tabIndex={date===selected||(!yearActivity.has(selected)&&index===364)?0:-1}
       onClick={()=>{setSelected(date);setView('month');window.scrollTo(0,0)}}/>
   })}</div></section>
+  {reprogram&&<Modal title="Reprogramar día" onClose={()=>setReprogram(undefined)}><form className="form" onSubmit={event=>{event.preventDefault();run(async()=>{
+   await save('program',{...reprogram.program.data,weeks:reprogram.program.data.weeks.map((week,index)=>index===reprogram.index?{...week,
+    slots:week.slots.map(slot=>slot.id===reprogram.id?{...slot,date:newDate===reprogram.original?undefined:newDate}:slot)}:week)},reprogram.program)
+   setSelected(newDate);setReprogram(undefined)
+  })}}><Field label="Nueva fecha"><input type="date" value={newDate} required onChange={event=>setNewDate(event.target.value)}/></Field>
+   <button className="button primary" disabled={busy}>Mover día</button></form></Modal>}
   {planner&&<Modal title="Planificar un día" onClose={()=>setPlanner(false)}><form className="form" onSubmit={e=>{e.preventDefault();run(async()=>{await save('schedule',{date:selected,routineId:routine||null});setPlanner(false)})}}><Field label="Fecha"><input type="date" value={selected} required onChange={e=>setSelected(e.target.value)}/></Field><Field label="Actividad"><CustomSelect value={routine} onValueChange={setRoutine} options={[{value:"",label:"Día de descanso"}, ...routines.map(r=>({value:String(r.id),label:String(r.data.name)}))]}/></Field><button className="button primary" disabled={busy}>Guardar planificación</button></form></Modal>}
   {confirm&&<Modal title="Eliminar sesión" onClose={()=>setConfirm(null)}><p>Se eliminará «{confirm.data.name}» y se recalcularán tus estadísticas.</p><button className="button secondary danger" disabled={busy} onClick={()=>run(async()=>{await remove('workout',confirm);setConfirm(null)})}>Eliminar definitivamente</button></Modal>}
  </>

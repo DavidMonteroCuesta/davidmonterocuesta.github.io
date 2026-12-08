@@ -8,6 +8,8 @@ import {AthleteAvatar,EquippedTitle,LockedTitle,RankBadge,RankCard,RankTag,Seaso
 import {markLabel,rankedMuscles,rankInfo,rarities,type BoardEntry,type Promotion,type RankHome,type Score} from './model'
 import {useRankedHome,useRankedResource} from './service'
 
+import {RankJourney} from '../beyond/RankJourney'
+
 const views={personal:'Mis rangos',board:'Clasificación',compare:'Comparar',history:'Historial',titles:'Títulos',badges:'Insignias'}
 const periodOptions=[{value:'current',label:'Últimos 90 días'},{value:'historical',label:'Histórico'}]
 const modes=[{value:'absolute',label:'Fuerza absoluta'},{value:'relative',label:'Fuerza relativa'}]
@@ -63,7 +65,7 @@ function PersonalRanks({home,mode,muscle,setMuscle,onCompare,onHistory}:{home:Ra
       </div>
       <div className="olympus-hero-medal"><RankBadge rank={global?.rank} size={154}/></div>
     </header>
-    <RankCard label="Rango global" score={global} helper={global?global.coverage+' / 9 músculos definitivos':'El cardio tiene su propia clasificación.'}/>
+    <RankJourney score={global} scope="global"/>
     {season&&<div className="panel olympus-season"><Trophy size={20}/><span><b>{season.name}</b><small>{months} · Reglas v{season.version}</small></span>
       {home.rewards.filter(item=>item.season===season.id).map(item=><span className="olympus-athlete" key={item.season}><SeasonBadge season={item.season} rank={item.rank}/> Insignia de temporada</span>)}</div>}
     <div className="olympus-section-head"><h2>Rangos musculares</h2><button className="text-button" onClick={onHistory}>Ver ascensos <ChevronRight size={15}/></button></div>
@@ -77,6 +79,7 @@ function PersonalRanks({home,mode,muscle,setMuscle,onCompare,onHistory}:{home:Ra
     {muscle&&<section className="panel olympus-panel" aria-label={'Detalle de '+muscle}>
       <div className="card-header"><div><h2>{muscle}</h2><p>{selected?rankInfo(selected.rank).label:'Sin clasificar'} · Mejores ejercicios por familia</p></div>
       <button className="button secondary" onClick={onCompare}>Comparar</button></div>
+      <RankJourney score={selected} scope="muscle"/>
       <p className="olympus-note">Cuenta la mejor variante de cada familia. Para un rango definitivo hacen falta al menos dos familias y el 60 % del peso configurado.</p>
       {home.scores.some(score=>score.mode===mode&&score.scope==='subgroup'&&score.muscle===muscle)&&
        <details className="olympus-details"><summary>Subgrupos registrados</summary><div className="actions">
@@ -85,7 +88,10 @@ function PersonalRanks({home,mode,muscle,setMuscle,onCompare,onHistory}:{home:Ra
        </div></details>}
       <div className="stack">{home.families.filter(family=>family.muscle===muscle).map(family=>{
         const score=find(home.scores,'family',family.id,mode)
+        const best=home.scores.filter(item=>item.scope==='exercise'&&item.family===family.id&&item.mode===mode)
+          .sort((a,b)=>Number(b.official)-Number(a.official)||b.points-a.points)[0]
         return <details className="olympus-details" key={family.id}><summary><span><strong>{family.label}</strong> · {Math.round(family.weight*100)} %</span><RankTag score={score}/></summary>
+          <p>{best?'Mejor variante · '+exerciseLabel(exercises,best.subject)+' · '+best.points+' pts':'Familia pendiente de una marca válida'}</p>
           {home.rules.filter(rule=>rule.family===family.id).map(rule=>{
             const own=find(home.scores,'exercise',rule.exercise,mode)
             return <span className="olympus-exercise-row" key={rule.exercise}><span>{exerciseLabel(exercises,rule.exercise)}{rule.subgroup&&<small>{rule.subgroup}</small>}{own?.record&&<small>{markLabel(own.record)}</small>}</span><RankTag score={own} provisional={rule.calibration==='provisional'}/></span>

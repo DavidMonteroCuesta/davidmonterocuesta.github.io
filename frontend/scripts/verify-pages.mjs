@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {verifyBeyond} from './verify-beyond.mjs'
 const folder=path.resolve('dist')
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
   '.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'}
@@ -53,6 +54,7 @@ try{
   await page.context().setOffline(false)
   assert.equal(errors.length,0,errors.join('\n'))
   await verifyOlympus(projectRef)
+  await verifyBeyond(browser,site,projectRef)
   console.log('Pages: ruta directa con 404.html, navegación móvil, formulario Supabase, catálogo por SDK y manifiesto comprobados')
 }finally{
   await browser.close()

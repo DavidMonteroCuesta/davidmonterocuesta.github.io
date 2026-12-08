@@ -40,7 +40,7 @@ export default function Settings(){
    <Field label="Fórmula de 1RM"><CustomSelect value={draft.formula} onValueChange={next=>edit('formula',next)} options={[{value:"Epley",label:"Epley"}, {value:"Brzycki",label:"Brzycki"}]}/></Field>
   </div>
   <div className="theme-options" aria-label="Previsualizaciones de temas">{Object.entries(themes).map(([key,[label,accent,background]])=><button type="button" className="theme-preview" aria-pressed={draft.theme===key} key={key} onClick={()=>setDraft(previous=>({...previous,theme:key,accent}))}><span style={{background,color:accent}}>Aa</span>{label}</button>)}</div>
-  <div className="actions">{Object.entries({sounds:'Avisos sonoros',vibration:'Vibración',warmups:'Incluir calentamiento en estadísticas'}).map(([key,label])=><label key={key} className="check chip"><input type="checkbox" checked={Boolean(draft[key])} onChange={e=>edit(key,e.target.checked)}/>{label}</label>)}</div>
+  <div className="actions">{Object.entries({sounds:'Avisos sonoros',vibration:'Vibración',warmups:'Incluir calentamiento en estadísticas',restAuto:'Descanso automático al completar serie'}).map(([key,label])=><label key={key} className="check chip"><input type="checkbox" checked={key==='restAuto'?draft[key]!==false:Boolean(draft[key])} onChange={e=>edit(key,e.target.checked)}/>{label}</label>)}</div>
   {cloudEnabled&&<details className="inline-details"><summary>Celebraciones de Road to Olympus</summary>
    <div className="actions">{Object.entries({
     olympusAnimation:['Animación',true],olympusParticles:['Partículas',true],olympusSound:['Sonido',false],

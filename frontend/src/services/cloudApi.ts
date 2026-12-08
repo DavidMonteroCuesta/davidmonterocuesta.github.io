@@ -1,8 +1,9 @@
 import {analyzeWorkouts} from './analytics'
+import {changeCache,readCache,updateCache} from './offline'
 import {ApiError} from './errors'
 import {personalBackup,restoreBackup} from './portable'
 import {checked,compressImage,jpegData,photoBucket,photoPaths,rpc,session,supabase,uploadPhotoFiles} from './supabase'
-const kinds=['exercise','workout','routine','measurement','goal','settings','favorite','schedule']
+const kinds=['exercise','workout','routine','measurement','goal','settings','favorite','schedule','program','recovery']
 const pageSize=150
 let catalogPromise:Promise<unknown>
 let photoCleanupAt=0
@@ -19,25 +20,64 @@ async function records(){
 async function photos(){
   return checked(await supabase.from('forge_photos').select('id,date,category').order('date',{ascending:false}).order('id'))
 }
-async function state(){
-  const [documents,pictures,officialRecords]=await Promise.all([records(),photos(),rpc('forge_my_records')])
+function groupState(documents:any[],pictures:any[],officialRecords:any[]){
   const grouped=Object.fromEntries(kinds.map(kind=>[kind,[]])) as Record<string,any[]>
   for(const {kind,...row} of documents)grouped[kind]?.push(row)
   return {...grouped,photos:pictures,analytics:{...analyzeWorkouts(grouped.workout,grouped.settings[0]?.data||{}),records:officialRecords}}
 }
+async function state(){
+  const current=await session()
+  if(!current)throw new ApiError(401,'Inicia sesión')
+  const key='state:'+current.user.id
+  try{
+    if(!navigator.onLine)throw new ApiError(503,'Sin conexión')
+    const [documents,pictures,officialRecords]=await Promise.all([records(),photos(),rpc('forge_my_records')])
+    void updateCache(key,{documents:documents.filter(row=>row.kind!=='recovery'),officialRecords})
+    return groupState(documents,pictures,officialRecords)
+  }catch(error){
+    if(navigator.onLine&&error.status&&error.status<500)throw error
+    const saved=await readCache<{documents:any[];officialRecords:any[]}>(key)
+    if(saved)return groupState(saved.documents,[],saved.officialRecords)
+    throw error
+  }
+}
 async function auth(path:string,body:any){
   switch(path){
     case '/account': {
-      if(!await session())return {user:null,configured:true,setupCode:false}
-      try{return await rpc('forge_account')}
-      catch(error){if(error instanceof ApiError&&error.status===403)await supabase.auth.signOut({scope:'local'});throw error}
+      const current=await session()
+      if(!current)return {user:null,configured:true,setupCode:false}
+      const key='account:'+current.user.id
+      try{
+        if(!navigator.onLine)throw new ApiError(503,'Sin conexión')
+        const account=await rpc('forge_account')
+        void updateCache(key,account)
+        return account
+      }catch(error){
+        if(error instanceof ApiError&&error.status===403){
+          void updateCache(key)
+          void updateCache('state:'+current.user.id)
+          await supabase.auth.signOut({scope:'local'})
+          throw error
+        }
+        if(!navigator.onLine||!error.status||error.status>=500){
+          const saved=await readCache<Record<string,unknown>>(key)
+          if(saved)return saved
+        }
+        throw error
+      }
     }
     case '/login':
       checked(await supabase.auth.signInWithPassword({email:body.email.trim(),password:body.password}))
-      return rpc('forge_account')
-    case '/logout':
+      return auth('/account',undefined)
+    case '/logout': {
+      const current=await session()
       checked({...await supabase.auth.signOut({scope:'local'}),data:null})
+      if(current){
+        await updateCache('account:'+current.user.id)
+        await updateCache('state:'+current.user.id)
+      }
       return {ok:true}
+    }
     case '/register': {
       const current=await supabase.functions.invoke('forge-register',{body})
       if(current.error){
@@ -107,16 +147,37 @@ export async function cloudApi(path:string,method='GET',body?:unknown){
   const number=(name:string)=>get(name)?Number(get(name)):null
   if(['/account','/login','/logout','/password','/register','/reset-password','/finish-recovery'].includes(pathname))return auth(pathname,body)
   if(pathname==='/catalog'){
-    catalogPromise??=Promise.resolve(supabase.from('forge_catalog').select('detail').order('id'))
-     .then(result=>checked(result).map(row=>row.detail)).catch(error=>{catalogPromise=undefined;throw error})
+    catalogPromise??=Promise.resolve(supabase.from('forge_catalog').select('detail').order('id')).then(result=>{
+      const catalog=checked(result).map(row=>row.detail)
+      void updateCache('catalog',catalog)
+      return catalog
+    }).catch(async error=>{
+      catalogPromise=undefined
+      const cached=await readCache('catalog')
+      if(cached)return cached
+      throw error
+    })
     return catalogPromise
   }
   if(pathname==='/state')return state()
   if(pathname==='/username')return rpc('forge_rename',{p_name:data.username})
   if(parts[0]==='records'){
     const p_kind=parts[1],p_id=parts[2]
-    return method==='DELETE'?rpc('forge_delete',{p_kind,p_id,p_revision:number('revision')}):
-      rpc('forge_write',{p_kind,p_id,p_revision:data.revision,p_data:data.data,p_operation:data.operation??null})
+    const result=method==='DELETE'?await rpc('forge_delete',{p_kind,p_id,p_revision:number('revision')}):
+      await rpc('forge_write',{p_kind,p_id,p_revision:data.revision,p_data:data.data,p_operation:data.operation??null})
+    if(p_kind!=='recovery'){
+      const current=await session().catch(()=>null)
+      if(current){
+        await changeCache<{documents:any[];officialRecords:any[]}>('state:'+current.user.id,cached=>{
+          const other=cached.documents.filter(row=>row.kind!==p_kind||row.id!==p_id)
+          const existing=cached.documents.find(row=>row.kind===p_kind&&row.id===p_id)
+          if(method==='DELETE')return {...cached,documents:other}
+          if(existing?.revision>result.revision)return cached
+          return {...cached,documents:[{kind:p_kind,...result},...other]}
+        })
+      }
+    }
+    return result
   }
   if(parts[0]==='photos')return photoAction(method,parts[1],data)
   if(pathname==='/exercise-image'){
@@ -130,7 +191,7 @@ export async function cloudApi(path:string,method='GET',body?:unknown){
       photoCleanupAt=Date.now()
       rpc('forge_photo_orphans').then(names=>names.length&&supabase.storage.from(photoBucket).remove(names)).catch(()=>{})
     }
-    return {version:'2.1',engine:'Supabase · almacenamiento privado'}
+    return {version:'3.0 — Beyond Olympus',engine:'Supabase · almacenamiento privado'}
   }
   if(parts[0]==='invitations'){
     return rpc('forge_invites',method==='GET'?{p_action:'list'}:method==='DELETE'?{p_action:'revoke',p_token:parts[1]}:

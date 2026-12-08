@@ -1,94 +1,135 @@
-# FORGE 2.2 · Road to Olympus
+# FORGE 3.0 · Beyond Olympus
 
-Parche para la revisión pública `e2531900cbbbc3f3b7a257f2498f310df05ee9eb` de `DavidMonteroCuesta/davidmonterocuesta.github.io`. Esa revisión ya incluye `CustomSelect`. Copia el contenido de este ZIP en la raíz de tu carpeta `FORGE-Publicacion`.
+Parche para **FORGE 2.2 — Road to Olympus**, revisión pública `8ff31ea3398b1a6082092e67ee7e66a983a684b2` de `DavidMonteroCuesta/davidmonterocuesta.github.io`. Copia el contenido del ZIP sobre la raíz de tu carpeta **FORGE-Publicacion**.
 
-## Archivos nuevos
+## Inventario
 
-| Ruta | Contenido |
-| --- | --- |
-| `PATCH_INSTRUCTIONS.md` | Instrucciones de instalación, comprobación y recuperación |
-| `frontend/public/olympus-badges.svg` | 34 insignias de rango, 56 de título y una de Sin clasificar |
-| `frontend/src/olympus/Celebration.tsx` | Celebración agrupada a partir de eventos confirmados, sonido y vibración opcionales |
-| `frontend/src/olympus/RankArt.tsx` | Insignias reutilizables para rangos, temporadas y títulos |
-| `frontend/src/olympus/RankedPage.tsx` | Rangos personales, grupos musculares, podio, comparador, historial y colección |
-| `frontend/src/olympus/model.ts` | Tipos y presentación de los valores calculados en PostgreSQL |
-| `frontend/src/olympus/olympus.css` | Diseño adaptable y animaciones de las insignias |
-| `frontend/src/olympus/service.ts` | Lectura, caché e invalidación de los resultados competitivos |
-| `supabase/migrations/20261207000700_olympus_model.sql` | Tablas privadas, divisiones, reglas por ejercicio, temporadas y títulos |
-| `supabase/migrations/20261207000800_olympus_engine.sql` | Normalización, agregados, historial y criterios de títulos |
-| `supabase/migrations/20261207000900_olympus_api.sql` | RPC con permisos explícitos, privacidad, actualización transaccional y recompensas |
-| `supabase/tests/olympus.sql` | Pruebas SQL con cuentas y sesiones aisladas |
+### Archivos nuevos
 
-## Archivos que debes sustituir
+- `frontend/public/beyond-anatomy.svg`
+- `frontend/public/beyond-art.svg`
+- `frontend/scripts/verify-beyond.mjs`
+- `frontend/src/beyond/ActiveDock.tsx`
+- `frontend/src/beyond/Cosmetics.tsx`
+- `frontend/src/beyond/DashboardModules.tsx`
+- `frontend/src/beyond/Duels.tsx`
+- `frontend/src/beyond/Missions.tsx`
+- `frontend/src/beyond/MuscleMap.tsx`
+- `frontend/src/beyond/PlateCalculator.tsx`
+- `frontend/src/beyond/Programs.tsx`
+- `frontend/src/beyond/RankJourney.tsx`
+- `frontend/src/beyond/Recovery.tsx`
+- `frontend/src/beyond/Sharing.tsx`
+- `frontend/src/beyond/anatomy.tsx`
+- `frontend/src/beyond/beyond.css`
+- `frontend/src/beyond/decimal.tsx`
+- `frontend/src/beyond/plates.ts`
+- `frontend/src/beyond/programModel.ts`
+- `frontend/src/beyond/shared.tsx`
+- `frontend/src/olympus/effects.ts`
+- `frontend/src/services/offline.ts`
+- `supabase/migrations/20261208001000_beyond_training.sql`
+- `supabase/migrations/20261208001100_beyond_competition.sql`
+- `supabase/migrations/20261208001200_beyond_missions.sql`
+- `supabase/migrations/20261208001300_beyond_sharing.sql`
+- `supabase/migrations/20261208001400_beyond_profile.sql`
+- `supabase/tests/beyond.sql`
 
-| Ruta | Cambio |
-| --- | --- |
-| `.github/workflows/deploy.yml` | Fija Ubuntu 24.04 en los trabajos de Pages |
-| `frontend/scripts/verify-pages.mjs` | Amplía la prueba de Pages con la interfaz competitiva en móvil |
-| `frontend/src/Community.tsx` | Integra Rangos, Mis títulos y los títulos visibles en comunidad |
-| `frontend/src/Library.tsx` | Añade insignias, mejores series compatibles y orden competitivo |
-| `frontend/src/Progress.tsx` | Añade historial de puntuación y ascensos por ejercicio |
-| `frontend/src/Settings.tsx` | Añade preferencias de celebración |
-| `frontend/src/Train.tsx` | Muestra las marcas competitivas previas en los ejercicios |
-| `frontend/src/main.tsx` | Actualiza los rangos tras una escritura confirmada e integra la celebración |
-| `supabase/tests/run-postgres.sh` | Ejecuta el nuevo conjunto SQL después del original |
+### Archivos modificados que debes sustituir
 
-**Archivos que debes eliminar:** ninguno. Usa tu `frontend/.env.local` y las variables de GitHub que ya tienes configuradas. La actualización usa las dependencias del archivo de bloqueo existente.
+- `PATCH_INSTRUCTIONS.md`
+- `frontend/e2e/forge.spec.ts`
+- `frontend/index.html`
+- `frontend/scripts/verify-pages.mjs`
+- `frontend/src/Community.tsx`
+- `frontend/src/Library.tsx`
+- `frontend/src/Personal.tsx`
+- `frontend/src/Progress.tsx`
+- `frontend/src/Routines.tsx`
+- `frontend/src/Settings.tsx`
+- `frontend/src/Train.tsx`
+- `frontend/src/core.tsx`
+- `frontend/src/main.tsx`
+- `frontend/src/olympus/Celebration.tsx`
+- `frontend/src/olympus/RankArt.tsx`
+- `frontend/src/olympus/RankedPage.tsx`
+- `frontend/src/olympus/service.ts`
+- `frontend/src/services/cloudApi.ts`
+- `frontend/src/services/portable.ts`
+- `frontend/src/workoutQueue.ts`
+- `supabase/tests/olympus.sql`
+- `supabase/tests/run-postgres.sh`
 
-## 1. Preparar la actualización
+Los archivos modificados se entregan completos para sustituirlos. **Archivos que debes eliminar:** ninguno. Usa tu `frontend/.env.local` y la configuración de GitHub Pages y Supabase existentes. **Dependencias nuevas:** ninguna.
 
-1. Guarda una copia de tu carpeta `FORGE-Publicacion` o registra su estado actual en un commit local antes de sustituir archivos. Si tu copia contiene cambios posteriores a la revisión indicada arriba, compara los archivos coincidentes en VS Code antes de reemplazarlos.
-2. Guarda por separado una copia de los datos de PostgreSQL y los objetos de Supabase Storage con el procedimiento de respaldo de tu instalación. La copia personal desde FORGE también es útil para tus entrenamientos y fotos. Cada cuenta tiene su propia copia personal.
-3. Extrae el ZIP sobre la raíz de `FORGE-Publicacion`. Comprueba que `frontend/`, `supabase/` y `.github/` conservan sus rutas.
+## 1. Copias de seguridad
 
-## 2. Aplicar las tres migraciones en Supabase
+1. Guarda una copia de `FORGE-Publicacion` o registra el estado de 2.2 en Git antes de hacer cambios locales. Si modificaste alguno de los archivos del parche desde la revisión indicada, revisa su diff antes de sustituirlo.
+2. Guarda por separado una copia de PostgreSQL y una copia de los objetos de Supabase Storage de tu proyecto. La copia personal de FORGE respalda los registros y fotos de su cuenta. Para conservar el estado competitivo, la XP, las personalizaciones y el nuevo bucket de banners se necesitan las copias del proyecto. Mantén las copias y credenciales fuera de GitHub.
+3. En **SQL Editor**, comprueba que la instalación es la de FORGE 2.2 con las nueve migraciones ya aplicadas. Las migraciones anteriores se conservan byte por byte y se asume que ya existen las tablas, las funciones y las políticas originales.
+4. Extrae el ZIP sobre la raíz de `FORGE-Publicacion`. Revisa que conserven sus rutas `frontend/` y `supabase/`.
 
-En el panel de Supabase abre tu proyecto FORGE y entra en **SQL Editor → New query**. Pega y ejecuta el contenido completo de cada archivo en su propia consulta. Verifica que finaliza correctamente antes de pasar al siguiente.
+Consulta de solo lectura para el recuento de objetos de Storage antes de respaldarlos:
 
-1. `supabase/migrations/20261207000700_olympus_model.sql`
-2. `supabase/migrations/20261207000800_olympus_engine.sql`
-3. `supabase/migrations/20261207000900_olympus_api.sql`
+```sql
+select b.id as bucket, count(o.id) as archivos
+from storage.buckets b
+left join storage.objects o on o.bucket_id=b.id
+group by b.id
+order by b.id;
+```
 
-Los scripts parten de las seis migraciones originales ya aplicadas desde SQL Editor. Cada archivo se confirma en su propia transacción. Si una ejecución falla, conserva el mensaje y el nombre del archivo. Corrige el error y vuelve a ejecutar ese archivo. Aplica una sola vez cada archivo que haya terminado correctamente.
+Antes de aplicar el parche, `forge-banners` todavía no figura. PostgreSQL y Storage se respaldan por separado incluso si el bucket actual de fotos está vacío.
 
-Ejecuta estas consultas de verificación desde SQL Editor. Espera 186 ejercicios de catálogo, 186 reglas de versión 1, 34 divisiones y 56 títulos.
+## 2. Migraciones para SQL Editor
+
+Abre el proyecto FORGE en Supabase y entra en **SQL Editor → New query**. Pega y ejecuta el contenido completo del primer archivo. Usa una consulta nueva para cada archivo siguiente, en este orden:
+
+| Orden | Archivo | Qué instala |
+| --- | --- | --- |
+| 1 | `supabase/migrations/20261208001000_beyond_training.sql` | Programas, diario privado, validación y cola persistente de reintento competitivo |
+| 2 | `supabase/migrations/20261208001100_beyond_competition.sql` | Duelos privados, reglas, resultados y doce títulos adicionales |
+| 3 | `supabase/migrations/20261208001200_beyond_missions.sql` | Misiones, desafíos de grupo, nivel y registro de XP |
+| 4 | `supabase/migrations/20261208001300_beyond_sharing.sql` | Envío e importación privada de rutinas y programas |
+| 5 | `supabase/migrations/20261208001400_beyond_profile.sql` | Cosméticos, tarjetas de jugador, bucket privado de banners y simulador de rangos |
+
+Cada archivo usa su propia transacción. Si uno falla, guarda el texto del error y detente en ese archivo para investigarlo. Las migraciones ya confirmadas quedan aplicadas. Corrige el problema y reintenta solo la transacción fallida. Este procedimiento usa SQL Editor porque el historial de la CLI puede diferir del estado real de tu base de datos.
 
 ```sql
 select
   (select count(*) from public.forge_catalog) as ejercicios,
-  (select count(*) from forge_ranked.exercise_rules where version = 1) as reglas,
   (select count(*) from forge_ranked.divisions) as divisiones,
-  (select count(*) from forge_ranked.titles) as titulos;
-
-select id, name, starts, ends, version
-from forge_ranked.seasons
-where current_date >= starts and current_date < ends;
+  (select count(*) from forge_ranked.titles where id not like 'duel-%') as titulos_22,
+  (select count(*) from forge_ranked.titles where id like 'duel-%') as titulos_duelo,
+  (select count(*) from forge_beyond.cosmetics where kind='banner') as banners;
 
 select tablename, rowsecurity
 from pg_tables
-where schemaname = 'forge_ranked'
+where schemaname='forge_beyond'
 order by tablename;
 
 select p.proname,
   has_function_privilege('authenticated', p.oid, 'execute') as autenticado,
   has_function_privilege('anon', p.oid, 'execute') as anonimo
 from pg_proc p
-join pg_namespace n on n.oid = p.pronamespace
-where n.nspname = 'public' and p.proname like 'forge_ranked_%'
+join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public' and p.proname in
+ ('forge_beyond_sync','forge_duels','forge_missions','forge_sharing',
+  'forge_cosmetics','forge_beyond_simulate','forge_banner_access')
 order by p.proname;
 
-select tgname, tgenabled
-from pg_trigger
-where tgname in ('forge_ranked_baseline', 'forge_ranked_watch',
-                 'forge_ranked_refresh', 'forge_ranked_consent')
-order by tgname;
+select id, public, file_size_limit, allowed_mime_types
+from storage.buckets where id='forge-banners';
+
+select count(*) as pendientes
+from forge_beyond.ranked_retry;
 ```
 
-Las tablas del esquema privado deben tener `rowsecurity = true`. Para cada RPC competitiva espera `autenticado = true` y `anonimo = false`. Los triggers deben figurar habilitados. La lectura de datos personales se verifica iniciando sesión en FORGE, donde las RPC cuentan con la identidad de la cuenta.
+Espera 186 ejercicios, 34 divisiones, 56 títulos originales, 12 títulos de duelo y 20 banners. Las tablas de `forge_beyond` deben tener RLS activada. Las RPC nuevas deben mostrar ejecución para `authenticated` y denegación para `anon`. El bucket de banners debe ser privado con MIME `image/jpeg` y límite de 750.000 bytes. Una cola vacía justo después de instalar es normal.
 
-## 3. Probar desde VS Code
+## 3. Compilar y probar
 
-Abre una terminal en `FORGE-Publicacion`. Para la compilación, usa la misma versión principal de Node que GitHub Actions, Node 24.
+Usa **Node 24**, la versión mayor del workflow actual. Desde la raíz de `FORGE-Publicacion`, en la terminal de PowerShell de VS Code:
 
 ```powershell
 cd frontend
@@ -98,51 +139,64 @@ npm run build
 npm run dev
 ```
 
-Abre la URL que imprime Vite y entra en **Ranking → Rangos** y **Perfil → Mis títulos**. Con tu configuración actual, las acciones de esa sesión local usan el mismo Supabase que la web publicada. Usa lectura para esta comprobación o un proyecto separado para pruebas de escritura y varias cuentas.
+Abre la URL que imprime Vite. Con tus credenciales locales actuales esa sesión usa tu Supabase real. Usa una cuenta y datos de un proyecto aislado para las pruebas de escritura y de permisos entre cuentas.
 
-Para reproducir la prueba de Pages después de compilar en modo `cloud`, desde `frontend`:
+Para verificar la compilación como Pages, desde `frontend` y después de compilar en modo `cloud`:
 
 ```powershell
 npx playwright install chromium
 node scripts/verify-pages.mjs
 ```
 
-La prueba de integración SQL usa PostgreSQL 16 desechable. Desde la raíz, ejecútala con Docker y un shell compatible, como WSL.
+La prueba sirve el `dist` local e intercepta las solicitudes del SDK de Supabase. Los cálculos de servidor y los permisos tienen pruebas independientes en PostgreSQL desechable mediante Docker. Desde la raíz, en Linux o WSL:
 
 ```bash
 sh supabase/tests/run-postgres.sh
 ```
 
-## 4. Publicar manualmente y comprobar en producción
+## 4. Publicación manual y comprobación
 
-1. Revisa el diff de los archivos del parche. Añádelos a un commit de actualización y súbelo cuando decidas publicar. El workflow existente de Pages sigue usando `FORGE_PAGES_ENABLED`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` de GitHub.
-2. En **Actions**, abre **Publicar FORGE en GitHub Pages** y comprueba que pasan `verify`, `build` y `deploy`.
-3. Abre `https://davidmonterocuesta.github.io/ranking/rangos` desde el teléfono. Si usas la PWA instalada, acepta **Actualizar FORGE** cuando aparezca o reabre la app tras completarse la actualización del service worker.
-4. Comprueba el acceso, la biblioteca y los entrenamientos existentes. Abre un ejercicio conocido y revisa su historial y la mejor serie competitiva. Con un entrenamiento real, verifica que los resultados aparecen después de guardar y que el aviso se muestra una sola vez al recargar.
-5. Con dos cuentas que ya tengan una amistad o compartan grupo, confirma que **Participación en rankings** controla la clasificación, **Estadísticas y comparador** controla las gráficas y **Récords** controla la marca exacta. La visibilidad de **Logros** controla el título equipado. Comprueba que la retirada del permiso de fuerza relativa excluye al atleta de esa modalidad.
-6. Comprueba una sincronización real desde un segundo dispositivo o después de recuperar cobertura. El registro sin conexión conserva el flujo existente de IndexedDB. El ascenso se confirma al llegar correctamente a Supabase.
+1. Revisa los archivos del parche y crea tu commit. Cuando decidas publicarlo, usa el repositorio y la configuración de GitHub Pages actuales. El workflow conserva Ubuntu 24.04 y las variables de Pages existentes.
+2. En **Actions**, verifica que terminan los trabajos `verify`, `build` y `deploy`. En la PWA instalada, acepta **Actualizar FORGE** si aparece. Prueba también una recarga directa en `/ranking/rangos`, una ruta anterior que sigue disponible.
+3. Entra con una cuenta existente. Comprueba los entrenamientos anteriores, la biblioteca, los rangos, las fotografías y los ajustes de privacidad. Alterna los dos modos de entrenamiento, registra una serie decimal y comprueba la recuperación al volver a abrir la PWA.
+4. Comprueba que reprogramar una sesión mueve su cita en el calendario y que editar el programa conserva la copia en el entrenamiento histórico. Prueba la apertura del mapa y del diario en el teléfono.
+5. Con dos amistades reales o cuentas de prueba autorizadas, abre un duelo, consulta un envío privado, importa una copia y revisa la visibilidad de la tarjeta y del banner desde la otra cuenta. El diario debe permanecer privado. Comprueba permisos de fuerza relativa y un ajuste de conexión real entre dispositivos.
+6. Comprueba el comportamiento de sonido, vibración y banners en el teléfono que utilices. La ejecución en segundo plano y la reproducción automática dependen del navegador y del sistema.
 
 ## 5. Recuperación
 
-Para volver a la interfaz anterior, revierte el commit del parche en Git y publica de nuevo 2.1 con el mismo procedimiento de Pages. Si todavía estás en tu carpeta local, recupera los archivos sustituidos desde el commit o copia anterior. Los entrenamientos, perfiles y fotografías se mantienen en el proyecto existente durante esa reversión. Deja instaladas las tablas nuevas para conservar el historial ya calculado.
+La reversión habitual es volver al commit de interfaz de 2.2 y publicar de nuevo esa revisión en Pages. Los datos nuevos permanecen en la base de datos. El código de 2.2 agrupa los tipos de registro que conoce y seguirá accediendo a entrenamientos, rutinas y fotos anteriores.
 
-Si un error aparece en SQL Editor, consulta primero el mensaje del script que falló y verifica cuáles terminaron. Si después de instalar los tres scripts una escritura de entrenamiento falla, revisa los registros de Postgres del proyecto antes de reintentar. El registro de entrenamiento y su cálculo competitivo se confirman juntos. Una transacción fallida permite reintentar la escritura sin convertirla en un entrenamiento duplicado.
+Si una migración falla desde SQL Editor, revisa el nombre del archivo y el error original. Las migraciones confirmadas permanecen y la migración fallida se revierte al terminar su transacción en error. Conserva las copias de PostgreSQL y Storage para una recuperación del proyecto si fuese necesaria. Restaurar una copia completa sobrescribe cambios posteriores y requiere verificar primero la copia y el alcance en un entorno separado.
 
-## Reglas y decisiones de la versión 1
+La cola `forge_beyond.ranked_retry` conserva el propietario afectado y el código de error. Si muestra pendientes persistentes, consulta los registros de Postgres y el estado de reintento local de la cuenta. Las escrituras de entrenamiento usan la revisión e identificador de operación existentes. Tras un error de red, mantén el borrador local hasta confirmar su versión remota.
 
-- Las cargas introducidas por los atletas son autorregistradas. PostgreSQL calcula cada puntuación con la referencia de su variante y la curva `min(1000, redondear(900 × (rendimiento/referencia)^0,85))`. Una repetición válida usa el peso registrado. De dos a diez repeticiones se usa Epley. La carga con mancuernas sigue siendo por mancuerna y una serie bilateral por lados necesita ambas marcas. Se ignoran calentamientos y marcas de fuerza externa por encima de tres veces la referencia.
-- Las referencias numéricas incluidas son reglas explícitas de gamificación privada. Las variantes de máquina, polea o Smith sin calibración comparable quedan provisionales. La aceptación de una máquina compartida requiere una regla autorizada con su identificador de equipamiento y su referencia. Una futura calibración se debe sembrar mediante una nueva migración y asignar a una temporada futura con la nueva versión de reglas.
-- Cada variante oficial necesita marcas compatibles en dos días distintos. La puntuación muscular usa la mejor variante de cada familia para alcanzar al menos dos familias y el 60 % del peso configurado. El rango global promedia nueve grupos de fuerza. Cardio tiene su propio rango. El peso corporal de las sesiones se procesa para fuerza relativa tras activarla en el perfil y las puntuaciones relativas se retiran al desactivarla. En las variantes de autocarga de abdominales, se mide la repetición o el tiempo por separado. La masa corporal es la carga de referencia de la propia variante y se cancela en el cociente, sin estimar qué fracción anatómica se mueve.
-- La ventana vigente es de 90 días. El histórico retiene la máxima puntuación válida de las ventanas comprobadas. Las temporadas son trimestrales, con versión fija y una insignia fechada para los atletas con rango muscular o global definitivo al cierre. El histórico previo se calcula al consultar o guardar por primera vez y se evita reproducir una cola de ascensos anteriores a la actualización.
-- Las comparativas cargan hasta seis curvas semanales visibles. Los rangos provisionales se muestran en el espacio personal. Los iconos competitivos tienen sus propios colores y los controles usan el tema actual de FORGE.
+## Funcionalidades y decisiones
 
-## Resultados de verificación
+- **Entrenamiento.** Los dos modos comparten sesión, revisiones y cola de IndexedDB. El modo rápido presenta un ejercicio y rellena campos vacíos de la siguiente serie sin confirmarla. Incluye decimales con coma, acciones de series, deshacer y temporizador con pausa y marcas temporales. Calculadora simétrica de inventario personal, con búsqueda acotada en centésimas de kilogramo.
+- **Planificación y recuperación.** Programas con progresión explícita, descansos y reprogramación. El entrenamiento conserva la configuración y rutina usada. El mapa SVG muestra datos del grupo para regiones que comparten registros. El diario es de solo propietario y registra información descriptiva. No causa penalizaciones de rango.
+- **Competición.** Se mantienen las fórmulas, divisiones y referencias de 2.2. La simulación es de solo lectura y muestra el efecto muscular cuando hay familias oficiales cubiertas. Las comparaciones de máquinas con referencias provisionales siguen excluidas de las clasificaciones oficiales. Los duelos fijan duración y versión. El cierre se consolida al consultar Duelos o Misiones, con datos de las fechas acordadas en Europe/Madrid. La mejora utiliza una marca inicial definitiva de al menos 50 puntos. Cada cuenta puede sumar como máximo una victoria por rival y mes a la progresión de los títulos por cantidad de victorias.
+- **Misiones y XP.** Los premios se registran en PostgreSQL una vez por misión y periodo. Incluyen objetivos privados optativos, retos de grupo y recompensas. Se procesan el periodo en curso y el inmediatamente anterior al consultar. La XP de cuenta es independiente del rango de fuerza. Varias recompensas de misión o cosméticos se muestran juntas. Las celebraciones de ascenso de 2.2 mantienen su flujo.
+- **Planes compartidos.** Se envía una copia independiente a una amistad aceptada. Las cargas objetivo se incluyen por elección explícita. Los ejercicios personalizados pueden reutilizarse cuando coinciden nombre y convención, copiarse, sustituirse u omitirse. Los envíos excluyen notas privadas, medidas, fotos y actividad.
+- **Perfil y gráficos.** Se añaden banners, marcos, fondos, doce insignias de título, iconos de misión y polígonos SVG anatómicos. La vitrina muestra hasta cinco elementos obtenidos. La imagen de perfil elegida en 2.2 se conserva y el banner propio de 3.0 se sirve mediante URL firmada. El cliente recorta y convierte la imagen a JPEG. Storage limita tamaño, MIME, ruta y acceso.
+- **Fiabilidad.** El registro de entrenamiento mantiene el backend existente. Las excepciones ordinarias de cálculo competitivo se guardan en una cola persistente y se reintentan por propietario. Si PostgreSQL interrumpe toda la transacción por un timeout, la cola de IndexedDB permite reintentar el registro original. La copia local de la PWA usa una sesión de Supabase vigente, con el diario y las fotos fuera de esa caché adicional.
+- **Carga.** Se cargan por separado los módulos de duelos, programas, mapa y personalización. Las lecturas de duelos y envíos están acotadas. Se conserva la configuración de GitHub Pages, CSS temático y `CustomSelect`.
 
-| Prueba | Resultado |
+## Alcance y limitaciones
+
+- Duelos y premios se consolidan al consultar. Una cuenta que vuelve después de varios periodos puede recuperar el inmediatamente anterior, según las reglas de la misión. El cierre de un duelo ya consolidado conserva su resultado.
+- La resolución del registro anatómico depende del catálogo y del grupo en los datos existentes. Se muestran explícitamente datos de grupo cuando la región carece de un historial separado.
+- Las pruebas de navegador cubren las rutas, formularios seleccionados y reconexión con respuestas locales del SDK. El conjunto automatizado aún no recorre todas las combinaciones de fuerza y empate, todos los controles de calendario, cada variante de banner ni todos los estados de permisos de cada dispositivo.
+- Queda pendiente ejecutar GitHub Actions sobre el commit publicado y verificar Supabase alojado, Safari/iOS, el almacenamiento real de banners y la comunicación entre dispositivos físicos. El parche se verificó en una copia local de la revisión indicada.
+- Storage valida el tipo y el límite de tamaño por metadatos. La conversión de los archivos seleccionados a JPEG y la inspección de dimensiones se realizan en el cliente oficial.
+
+## Resultados de pruebas
+
+| Verificación | Resultado |
 | --- | --- |
-| TypeScript, Vite y archivos de Pages/PWA | Compilación en modo `cloud` aprobada. Vite informó avisos de tamaño de bloque y directivas de Lucide |
-| PostgreSQL 16 local | Las seis migraciones previas y las tres nuevas aplicadas en una instancia desechable. Aprobadas las pruebas de fórmulas, divisiones, variantes, cobertura, global, privacidad, retirada de consentimiento, borradores, títulos, reintentos, corrección por borrado y temporadas cerradas |
-| Chromium para Pages | Aprobadas la navegación desde `404.html`, la anchura móvil de 320 px en Rangos, `CustomSelect` con teclado, movimiento reducido, aviso único, podio, gráfica, equipamiento de título, exportación SVG de una tarjeta, catálogo de insignias, manifiesto y acceso al recurso SVG desde caché sin red. Los datos autenticados de la prueba usan respuestas simuladas de Supabase |
-| Regresión de la versión anterior | 13 pruebas de Python y 4 pruebas de navegador aprobadas. Incluyen cuenta, entrenamiento, progreso, comunidad y selectores |
-
-Quedan por verificar el workflow en GitHub Actions, la publicación en la URL definitiva, la sincronización entre dispositivos contra Supabase alojado y los efectos opcionales de sonido y vibración en un teléfono físico. Las comprobaciones de publicación y de dos cuentas deben realizarse después de que tú apliques el parche y las migraciones.
+| TypeScript y Vite | Compilación en modo cloud aprobada con Node 24. Vite generó el fallback de Pages y el service worker. Se mantienen los avisos de directivas de Lucide y del tamaño de otros bloques |
+| Medición del JavaScript principal | De 915,63 a 482,75 kB minificados. Con gzip, de 264,09 a 141,78 kB. La medición corresponde al bloque de entrada. Las gráficas se cargan en bloques separados |
+| PostgreSQL 16 desechable | Las 14 migraciones aplicadas en orden. Pruebas de permisos y regresión de 2.2 aprobadas. Pruebas nuevas aprobadas para diario, validación de programa, envío e importación privada, aceptación y cierre de duelo por objetivos, XP idempotente, simulador, desbloqueos, banner y reintento tras inducir un fallo competitivo |
+| EXPLAIN ANALYZE local | Se observó una lectura por índice de marcas y una lectura secuencial de la tabla de duelos de un solo resultado. Se verificó el plan con datos mínimos, sin extrapolarlo a producción |
+| Chromium para Pages | Verificadas rutas directas, controles a 320/360 px, discos exactos y aproximados, creación de un programa, selección anatómica, guardado de sueño decimal, modo rápido/clásico, pausa de descanso y recarga sin conexión seguida de sincronización sin duplicar la sesión. Las RPC de navegador se interceptan en un entorno aislado |
+| Regresión de 2.2 | 13 pruebas de Python y 4 pruebas de Chromium aprobadas, incluidas cuenta, entrenamiento, progreso, comunidad y CustomSelect. La prueba de navegación conserva los cinco enlaces y espera el nombre nuevo Competir |
