@@ -64,7 +64,7 @@ test('configura una cuenta, registra series, recupera sesión y muestra progreso
  // A pending edit survives an interrupted connection and is sent after reconnecting.
  await page.context().setOffline(true)
  await page.getByLabel('Reps serie 1',{exact:true}).fill('11')
- await expect(page.getByRole('status').filter({hasText:'Pendiente · sin conexión'})).toBeVisible()
+ await expect(page.getByRole('status').filter({hasText:'Guardado localmente · pendiente'})).toBeVisible()
  await page.context().setOffline(false)
  await expect(page.getByRole('status').filter({hasText:'Guardado'})).toBeVisible()
  await page.getByLabel('Reps serie 1',{exact:true}).fill('10')
