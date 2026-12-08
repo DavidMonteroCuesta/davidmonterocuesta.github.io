@@ -1,9 +1,9 @@
-import {useEffect,useState} from 'react'
+import {useState} from 'react'
 import {Award,Flag,Swords,Target} from 'lucide-react'
 import CustomSelect from '../components/CustomSelect'
 import {dateLabel,Empty,Field,localDate,Modal,num,PageTitle,type Data,useAction,useApp} from '../core'
 import {rpc} from '../services/supabase'
-import {CommunityGate,QueryState,useQuery,useRewardCue} from './shared'
+import {accountExperienceProgress,CommunityGate,QueryState,useQuery,useRewardCue} from './shared'
 
 const tabs={all:'Todas',active:'Activas',pending:'Pendientes',complete:'Completadas',expired:'Caducadas',week:'Semanales',month:'Mensuales',season:'Temporada',personal:'Personales',community:'De grupo'}
 const kindNames={week:'Semanal',month:'Mensual',season:'Temporada',personal:'Personal',community:'Grupo privado'}
@@ -15,28 +15,22 @@ function MissionsPage(){
  const [filter,setFilter]=useState('all')
  const [challenge,setChallenge]=useState(false)
  const [closed,setClosed]=useState(false)
- const [cosmetics,setCosmetics]=useState<Data[]>([])
  const today=localDate(new Date(),prefs.timezone)
  const expired=(mission:Data)=>!mission.earned&&Boolean(mission.end&&mission.end<=today)
  const data=result.data
  const hasReward=Boolean(data?.awards?.length||data?.newTitles)
- useEffect(()=>{
-  let active=true
-  if(hasReward)void rpc('forge_cosmetics',{p_action:'claim'}).then(response=>{if(active)setCosmetics(response.awards)}).catch(()=>{})
-  return()=>{active=false}
- },[data,hasReward])
  useRewardCue(hasReward&&!closed?String(data.xp)+':'+data.newTitles:undefined)
  const missions=(data?.missions||[]).filter(item=>filter==='all'||(filter==='complete'?Boolean(item.earned):filter==='active'?!item.earned&&!expired(item):filter==='pending'?!item.earned&&!expired(item)&&!item.progress:filter==='expired'?expired(item):item.cadence===filter))
  return <>
-  <PageTitle title="Misiones" description="Objetivos opcionales, experiencia de cuenta y recompensas cosméticas." action={<button className="button secondary" onClick={()=>setChallenge(true)}><Flag size={17}/> Nuevo desafío de grupo</button>}/>
+  <PageTitle title="Misiones" description="Completa objetivos opcionales para ganar experiencia de cuenta." action={<button className="button secondary" onClick={()=>setChallenge(true)}><Flag size={17}/> Nuevo desafío de grupo</button>}/>
   <QueryState query={result}/>
   {data&&<div className="panel page-panel beyond-xp"><span>Nivel {data.level}</span><strong>{num(data.xp)} XP</strong>
-   <small>Experiencia de cuenta</small><progress aria-label="Progreso de experiencia" max={150*(2*data.level-1)} value={data.xp-150*((data.level-1)**2)}/></div>}
+   <small>Experiencia de cuenta</small><progress aria-label="Progreso de experiencia" {...accountExperienceProgress({xp:data.xp,level:data.level})}/></div>}
   {!closed&&(data?.awards?.length>0||data?.newTitles>0)&&<div className={'panel page-panel beyond-result '+(prefs.olympusAnimation===false||prefs.olympusReduceMotion?'':'has-motion')}>
    <Award size={28}/><h2>{data.level>data.priorLevel?'Nuevo nivel · '+data.level:'Recompensas confirmadas'}</h2>
    {data.awards.map((award,i)=><p key={i}>{award.name} · +{award.xp} XP</p>)}
    {!!data.newTitles&&<p>{data.newTitles} títulos nuevos de duelo</p>}
-   {!!cosmetics.length&&<p>{cosmetics.map(award=>award.name).join(' · ')}</p>}<button className="button secondary" onClick={()=>setClosed(true)}>Continuar</button>
+   <button className="button secondary" onClick={()=>setClosed(true)}>Continuar</button>
   </div>}
   <Field label="Filtrar misiones"><CustomSelect value={filter} onValueChange={setFilter} options={Object.entries(tabs).map(([value,label])=>({value,label}))}/></Field>
   <div className="beyond-tiles">{missions.map(mission=><article className="panel beyond-mission" key={mission.id}>

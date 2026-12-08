@@ -1,6 +1,6 @@
 import {memo,useState} from 'react'
 import CustomSelect from '../components/CustomSelect'
-import {Field,groups,type Data,num} from '../core'
+import {Field} from '../core'
 
 export const anatomyRegions={
  'upper-chest':['Pecho superior','Pecho'],'mid-chest':['Pecho medio','Pecho'],'lower-chest':['Pecho inferior','Pecho'],
@@ -62,13 +62,4 @@ export function FigurePicker({selected,onPick,colors}:{selected?:Region;onPick:(
    <Field label="Seleccionar región"><CustomSelect value={selected||''} onValueChange={value=>select(value as Region)}
     options={[{value:'',label:'Elige una región',disabled:true},...Object.keys(anatomyRegions).map((id:Region)=>({value:id,label:regionTitle(id)}))]}/></Field>
  </div>
-}
-export function muscleStats(sessions:Data[],start:string,end:string,priorStart:string,priorEnd:string){
- return Object.fromEntries(groups.map(group=>{
-   const hits=sessions.filter(session=>(session.muscles?.[group]||0)>0)
-   const range=hits.filter(session=>session.date>=start&&session.date<=end)
-   const series=range.reduce((total,row)=>total+row.muscles[group],0)
-   const prior=hits.filter(session=>session.date>=priorStart&&session.date<=priorEnd).reduce((total,row)=>total+row.muscles[group],0)
-   return [group,{series,frequency:range.length,last:hits.filter(row=>row.date<=end).at(-1)?.date,change:prior?(series/prior-1)*100:null,trend:prior?num((series/prior-1)*100,1)+' %':'Sin periodo comparable'}]
- }))
 }

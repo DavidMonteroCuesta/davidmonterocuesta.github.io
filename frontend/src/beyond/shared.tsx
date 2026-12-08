@@ -24,6 +24,10 @@ export function QueryState({query}:{query:{data?:unknown;error?:string}}){
  return query.data===undefined?<p className="loading" role="status">Cargando…</p>:null
 }
 
+export function accountExperienceProgress({xp,level}:{xp:number;level:number}){
+ return {max:150*(2*level-1),value:xp-150*(level-1)**2}
+}
+
 export function useRewardCue(key:string|undefined){
  const {prefs}=useApp()
  useEffect(()=>{

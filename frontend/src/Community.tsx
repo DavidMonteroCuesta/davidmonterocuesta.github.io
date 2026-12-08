@@ -5,9 +5,10 @@ import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} fr
 import {api,Data,dateLabel,Empty,Field,groups as muscles,localDate,Modal,num,PageTitle,shift,useAction,useApp} from './core'
 
 import {cloudEnabled} from './services/supabase'
-import {EquippedTitle} from './olympus/RankArt'
+import {EquippedTitle,RankTag} from './olympus/RankArt'
+import {useRankedSummary} from './olympus/service'
+import {accountExperienceProgress,useQuery} from './beyond/shared'
 
-const PlayerCard=lazy(()=>import('./beyond/Cosmetics').then(module=>({default:module.PlayerCard})))
 const RankedPage=lazy(()=>import('./olympus/RankedPage'))
 const path='/community'
 const areaLabels={workouts:'Entrenamientos',statistics:'Estadísticas y comparador',records:'Récords',routines:'Rutinas',activity:'Actividad social',achievements:'Logros',rankings:'Participación en rankings'}
@@ -51,7 +52,7 @@ export default function Community({page,id}:{page:string,id?:string}){
  if(page==='perfil')return <Athlete key={id||'self'} id={id}/>
  if(page==='notificaciones')return <Notifications/>
  const tabs=cloudEnabled?{rangos:'Rangos',...accountTabs}:accountTabs
- const tab=id&&id in tabs?id:'clasificacion'
+ const tab=id&&Object.hasOwn(tabs,id)?id:cloudEnabled?'rangos':'clasificacion'
  return <>
   <PageTitle title="Ranking" description="Comparte tus marcas y sigue la evolución de tu grupo."/>
   <nav aria-label="Comunidad" className="segment-tabs">{Object.entries(tabs).map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>go('ranking/'+key)}>{label}</button>)}</nav>
@@ -70,13 +71,12 @@ function Athlete({id}:{id?:string}){
  const exercises=useApp().exercises
  return <Feedback error={resource.error} loading={!athlete}>
  {athlete&&<>
-  {cloudEnabled?<Suspense fallback={<div className="loading">Cargando tarjeta…</div>}><PlayerCard athlete={athlete}/></Suspense>:<article className="profile-hero">
-   {athlete.banner&&<img className="profile-banner" src={athlete.banner} alt=""/>}
+  <article className="profile-hero">
    <div className="profile-identity"><Avatar person={athlete}/><div><h1>{athlete.display}</h1><EquippedTitle title={athlete.olympusTitle}/><p>@{athlete.username} · Desde {dateLabel(athlete.joined)}</p></div></div>
    {athlete.bio&&<p className="muted" style={{marginTop:9}}>{athlete.bio}</p>}
-   {athlete.level&&<div className="profile-rank"><Award size={17}/> {athlete.rank} · Nivel {athlete.level}<progress aria-label="Progreso de experiencia" value={athlete.xp%200} max={200}/><small>{num(athlete.xp)} XP</small></div>}
+   {cloudEnabled&&self?<OwnProfileProgress athlete={athlete}/>:<OriginalProfileProgress athlete={athlete}/>}
    <div className="profile-values">{athlete.workouts!=null&&<span>{athlete.workouts} entrenos</span>}{athlete.records!=null&&<span>{athlete.records} récords</span>}</div>
-  </article>}
+  </article>
   <div className="toolbar">{self?<>{cloudEnabled&&<button className="button secondary" onClick={()=>go('perfil/titulos')}><Award size={16}/> Mis títulos</button>}<button className="button primary" disabled={!settings.data} onClick={()=>setEdit(true)}><Shield size={16}/> Editar perfil y privacidad</button>{settings.data?.admin&&<button className="button secondary" onClick={()=>setInvite(true)}><Plus size={16}/> Invitaciones de acceso</button>}<button className="button secondary" onClick={()=>go('configuracion')}>Ajustes e instalación</button></>:<button className="button primary" onClick={()=>go('ranking/comparar?atleta='+id)}><ChartNoAxesCombined size={17}/> Comparar progreso</button>}</div>
   <div className="community-grid">
    {athlete.badges&&<section className="panel community-card"><h2>Logros</h2>{athlete.badges.length?<div className="stack">{athlete.badges.map(badge=><div className="rank-row" key={badge.id}><span className="stat-icon green"><Medal size={18}/></span><b>{badge.label}</b></div>)}</div>:<Empty icon={Award} title="Tu primer logro está por llegar">Completa un entrenamiento para desbloquearlo.</Empty>}</section>}
@@ -89,6 +89,21 @@ function Athlete({id}:{id?:string}){
  </>}
  </Feedback>
 }
+function OriginalProfileProgress({athlete}:{athlete:Data}){
+ if(athlete.level==null)return null
+ return <div className="profile-rank"><Award size={17}/> {athlete.rank} · Nivel {athlete.level}
+  <progress aria-label="Progreso de experiencia" value={athlete.xp%200} max={200}/><small>{num(athlete.xp)} XP</small></div>
+}
+function OwnProfileProgress({athlete}:{athlete:Data}){
+ const experience=useQuery<{xp:number;level:number}>('forge_missions',{p_action:'overview'}).data
+ const global=useRankedSummary()?.scores.find(score=>score.scope==='global')
+ return <>
+  {global&&<div className="profile-rank"><RankTag score={global}/></div>}
+  {experience?<div className="profile-rank"><Award size={17}/> Nivel {experience.level}
+   <progress aria-label="Progreso de experiencia" {...accountExperienceProgress(experience)}/><small>{num(experience.xp)} XP</small>
+  </div>:<OriginalProfileProgress athlete={athlete}/>}
+ </>
+}
 function ProfileEditor({data,close,onSaved}:{data:Data,close:()=>void,onSaved:()=>void}){
  const [draft,setDraft]=useState(data)
  const clubs=useResource<Data[]>(path+'/groups')
@@ -96,10 +111,11 @@ function ProfileEditor({data,close,onSaved}:{data:Data,close:()=>void,onSaved:()
  const {run,busy}=useAction()
  const change=(key:string,value:any)=>setDraft(previous=>({...previous,[key]:value}))
  const select=(key:string,value:number)=>change(key,draft[key]?.includes(value)?draft[key].filter(id=>id!==value):[...(draft[key]||[]),value])
- const upload=(key:string,file?:File)=>{if(!file)return;const body=new FormData();body.set('file',file);run(async()=>{change(key,(await api('/exercise-image','POST',body)).image)})}
+ const upload=(file?:File)=>{if(!file)return;const body=new FormData();body.set('file',file);run(async()=>{change('avatar',(await api('/exercise-image','POST',body)).image)})}
  return <Modal title="Perfil y privacidad" wide onClose={close}><form className="form" onSubmit={event=>{event.preventDefault();run(async()=>{await api(path+'/me','PUT',draft);onSaved()})}}>
   <div className="form-grid"><Field label="Nombre visible"><input maxLength={50} value={draft.display} onChange={event=>change('display',event.target.value)}/></Field><Field label="Descripción"><textarea maxLength={500} value={draft.bio} onChange={event=>change('bio',event.target.value)}/></Field>
-  {['avatar','banner'].map(key=><Field key={key} label={key==='avatar'?'Foto de perfil':'Imagen de cabecera'}><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>upload(key,event.target.files?.[0])}/>{draft[key]&&<button type="button" className="text-button" onClick={()=>change(key,'')}>Quitar imagen</button>}</Field>)}</div>
+  <div className="stack"><Field label="Foto de perfil"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>upload(event.target.files?.[0])}/></Field>
+   {draft.avatar&&<button type="button" className="text-button" onClick={()=>change('avatar','')}>Quitar imagen</button>}</div></div>
   <label className="check"><input type="checkbox" checked={draft.discoverable} onChange={event=>change('discoverable',event.target.checked)}/> Permitir que me encuentren por nombre</label>
   <div className="form-grid">{Object.entries(areaLabels).map(([key,label])=><Field label={label} key={key}><CustomSelect value={draft.visibility[key]||'private'} onValueChange={next=>change('visibility',{...draft.visibility,[key]:next})} options={Object.entries(scopes).map(([k,v])=>({value:String(k),label:String(v)}))}/></Field>)}</div>
   {Object.values(draft.visibility).includes('groups')&&<fieldset><legend>Grupos seleccionados</legend>{(clubs.data||[]).filter(club=>club.accepted).map(club=><label className="check chip" key={club.id}><input type="checkbox" checked={draft.groups.includes(club.id)} onChange={()=>select('groups',club.id)}/>{club.name}</label>)}</fieldset>}

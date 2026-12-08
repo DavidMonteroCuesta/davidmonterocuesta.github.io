@@ -23,7 +23,17 @@ export async function verifyBeyond(browser,site,projectRef){
   const settings={id:'preferences',kind:'settings',revision:1,updated_at:'2026-12-01',data:{rest:90,timezone:'Europe/Madrid'}}
   const documents=new Map([[settings.id,settings]])
   const auth={user:'Atenea',userId:51,uid:user.id,configured:true}
+  const title={id:'paso',title:'Primer paso',rarity:'common',earned:'2026-12-01T10:00:00Z',progress:1,target:1,equipped:true}
+  const athlete={id:51,display:'Atenea',username:'atenea',avatar:'/app.svg',banner:'/gym.jpg',joined:'2026-10-01',
+    bio:'Entrenamiento de fuerza',xp:200,level:2,rank:'BRONZE',workouts:4,records:2,badges:[{id:'one',label:'Primer entrenamiento'}],olympusTitle:title}
+  const global={scope:'global',subject:'global',mode:'absolute',points:600,official:true,rank:23,coverage:9,needed:9}
+  const ranked={version:1,id:'current',identity:athlete,scores:[global],relative:false,events:[],rules:[],families:[],
+    rewards:[],seasons:[],titles:[title]}
+  const mission={id:'weekly-days',name:'Ritmo constante',description:'Entrena en dos días distintos.',cadence:'week',rarity:'common',
+    progress:2,target:2,xp:45,earned:'2026-12-01'}
+  const awards={xp:180,level:2,priorLevel:1,missions:[mission],awards:[{id:mission.id,name:mission.name,xp:45}],newTitles:1,activeDuels:0}
   const errors=[]
+  const cosmeticRequests=[]
   let mutations=0
   page.on('pageerror',error=>errors.push(error.message))
   await page.route(/\.supabase\.co\//,async route=>{
@@ -33,12 +43,26 @@ export async function verifyBeyond(browser,site,projectRef){
     if(name==='forge_account')return route.fulfill({json:auth})
     if(name==='forge_records')return route.fulfill({json:[...documents.values()]})
     if(name==='forge_catalog')return route.fulfill({json:[{detail:exercise}]})
-    if(['forge_photos','forge_my_records','forge_social','forge_duels','forge_sharing'].includes(name))return route.fulfill({json:[]})
+    if(['forge_photos','forge_my_records','forge_duels','forge_sharing','forge_feed'].includes(name))return route.fulfill({json:[]})
+    if(name==='forge_competition')return route.fulfill({json:{entries:[]}})
+    if(name==='forge_profile'){
+      const id=route.request().postDataJSON().p_id
+      return route.fulfill({json:id===52?{...athlete,id:52,display:'Atlas',username:'atlas',xp:400,level:3}:athlete})
+    }
+    if(name==='forge_social'){
+      const input=route.request().postDataJSON()
+      if(input.p_action==='me')return route.fulfill({json:{settings:{...athlete,visibility:{},relative:false},admin:false}})
+      return route.fulfill({json:[]})
+    }
     if(name==='forge_ranked_inbox')return route.fulfill({json:{events:[],titles:[]}})
-    if(name==='forge_ranked_summary')return route.fulfill({json:{scores:[],rules:[]}})
+    if(name==='forge_ranked_summary')return route.fulfill({json:{scores:[global],rules:[]}})
+    if(name==='forge_ranked_home')return route.fulfill({json:ranked})
     if(name==='forge_beyond_sync')return route.fulfill({json:{ranked:'confirmed'}})
-    if(name==='forge_missions')return route.fulfill({json:{xp:0,level:1,missions:[],awards:[],activeDuels:0}})
-    if(name==='forge_cosmetics')return route.fulfill({json:{card:null,catalog:[],badges:[],awards:[],level:1}})
+    if(name==='forge_missions')return route.fulfill({json:awards})
+    if(name==='forge_cosmetics'||routePath.includes('/forge-banners/')){
+      cosmeticRequests.push(routePath)
+      return route.fulfill({status:501,json:{message:'Ruta cosmética retirada'}})
+    }
     if(name==='forge_write'){
       const input=route.request().postDataJSON()
       mutations++
@@ -65,21 +89,29 @@ export async function verifyBeyond(browser,site,projectRef){
   await page.getByRole('heading',{name:'Combinación exacta · 100 kg'}).waitFor()
   await page.getByRole('textbox',{name:'Peso total deseado',exact:true}).fill('20,5')
   await page.getByRole('heading',{name:'Combinación exacta · 20,5 kg'}).waitFor()
-  await page.goto(site+'/mapa-muscular')
+  await verifyRefinement(page,site)
+
+  await page.goto(site+'/recuperacion')
+  await page.getByText('Mapa de molestias',{exact:true}).click()
   await page.getByRole('button',{name:'Posterior',exact:true}).click()
   await page.getByRole('button',{name:'Dorsales izquierdo'}).click()
   await page.getByRole('heading',{name:'Dorsales'}).waitFor()
+  await page.getByRole('combobox',{name:'Intensidad percibida'}).click()
+  await page.getByRole('option',{name:'Moderada',exact:true}).click()
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360)
-
-  await page.goto(site+'/recuperacion')
   await page.getByRole('textbox',{name:'Horas de sueño',exact:true}).fill('7,5')
   await page.getByRole('button',{name:'Guardar registro'}).click()
   await page.getByText('Registro personal',{exact:true}).waitFor()
   assert.equal([...documents.values()].find(row=>row.kind==='recovery').data.sleep,7.5)
-  for(const [path,heading] of [['duelos','FORGE Duels'],['misiones','Misiones'],['personalizacion','Personalización'],['compartidos','Planes compartidos']]){
+  assert.equal([...documents.values()].find(row=>row.kind==='recovery').data.soreness.lats,2)
+  for(const [path,heading] of [['duelos','FORGE Duels'],['misiones','Misiones'],['compartidos','Planes compartidos']]){
     await page.goto(site+'/'+path)
     await page.getByRole('heading',{name:heading,exact:true}).waitFor()
     assert.equal(await page.locator('select').count(),0)
+    if(path==='misiones'){
+      await page.getByRole('heading',{name:'Nuevo nivel · 2'}).waitFor()
+      await page.getByText('Ritmo constante · +45 XP',{exact:true}).waitFor()
+    }
   }
 
   await page.goto(site+'/entrenar')
@@ -122,7 +154,80 @@ export async function verifyBeyond(browser,site,projectRef){
   assert.equal(written.data.exercises[0].sets[0].weight,14.75)
   assert.equal([...documents.values()].filter(row=>row.kind==='workout').length,1)
   assert.ok(mutations>=5)
+  assert.deepEqual(cosmeticRequests,[])
   assert.deepEqual(errors,[])
   await page.close()
-  console.log('Beyond: discos, ruta directa, programas, mapa, diario decimal, navegación a 360 px, modo rápido, recarga sin red y sincronización sin duplicar la sesión verificados con fixture local del SDK')
+  console.log('Beyond: discos, ruta directa, programas, diario anatómico con decimales, navegación a 360 px, modo rápido, recarga sin red y sincronización sin duplicar la sesión verificados con fixture local del SDK')
+}
+
+
+async function verifyRefinement(page,site){
+  const retired=page.getByRole('link',{name:/^(Mapa muscular|Personalización)$/})
+  const community=page.getByRole('navigation',{name:'Comunidad',exact:true})
+  const ranks=community.getByRole('button',{name:'Rangos',exact:true})
+  await page.evaluate(()=>localStorage.setItem('forge-beyond-home:51',JSON.stringify({order:['map','program','rank','missions','duels'],hidden:[]})))
+  await page.goto(site+'/')
+  await page.getByRole('button',{name:'Ver rangos',exact:true}).waitFor()
+  assert.equal(await page.getByText('Ver mapa compacto',{exact:true}).count(),0)
+  assert.equal(await page.getByRole('heading',{name:'Mapa muscular',exact:true}).count(),0)
+  const mobile=page.getByRole('navigation',{name:'Principal'})
+  const train=mobile.getByRole('link',{name:'Entrenar',exact:true})
+  await train.waitFor()
+  assert.deepEqual(await mobile.getByRole('link').allTextContents(),['Inicio','Progreso','Entrenar','Competir','Perfil'])
+  assert.equal(await train.locator('svg.lucide-dumbbell').count(),1)
+  assert.ok(await train.evaluate(link=>getComputedStyle(link.querySelector('svg')).stroke!==getComputedStyle(link).backgroundColor))
+
+  await mobile.getByRole('link',{name:'Competir',exact:true}).click()
+  await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
+  assert.equal(new URL(page.url()).pathname,'/ranking')
+  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
+  await community.getByRole('button',{name:'Clasificación',exact:true}).click()
+  await page.waitForURL(site+'/ranking/clasificacion')
+  assert.equal(await community.getByRole('button',{name:'Clasificación',exact:true}).getAttribute('aria-pressed'),'true')
+  await page.goBack()
+  await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
+  assert.equal(new URL(page.url()).pathname,'/ranking')
+  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
+
+  for(const [route,label] of [['clasificacion','Clasificación'],['comparar','Comparar'],['amigos','Amigos'],['grupos','Grupos'],['actividad','Actividad']]){
+    assert.equal((await page.goto(site+'/ranking/'+route)).status(),404)
+    await community.getByRole('button',{name:label,exact:true}).waitFor()
+    assert.equal(await community.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true')
+    assert.equal(new URL(page.url()).pathname,'/ranking/'+route)
+  }
+
+  await page.setViewportSize({width:1024,height:820})
+  await page.goto(site+'/mapa-muscular/')
+  await page.waitForURL(site+'/progreso')
+  await page.getByRole('heading',{name:'Progreso',exact:true}).waitFor()
+  assert.equal(await retired.count(),0)
+  const desktop=page.locator('aside.sidebar')
+  await desktop.getByRole('link',{name:'Competir',exact:true}).click()
+  await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
+  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
+  assert.equal(new URL(page.url()).pathname,'/ranking')
+
+  await page.goto(site+'/personalizacion')
+  await page.waitForURL(site+'/perfil')
+  await page.getByRole('heading',{name:'Atenea',exact:true}).waitFor()
+  await page.getByText('180 XP',{exact:true}).waitFor()
+  assert.equal(await page.getByRole('heading',{name:'Logros',exact:true}).count(),1)
+  assert.equal(await page.locator('.profile-identity .identity-avatar img').count(),1)
+  assert.equal(await page.locator('.profile-hero img[src="/gym.jpg"]').count(),0)
+  assert.equal(await retired.count(),0)
+  await page.getByRole('button',{name:'Editar perfil y privacidad'}).click()
+  const profile=page.getByRole('dialog',{name:'Perfil y privacidad'})
+  await profile.getByLabel('Foto de perfil',{exact:true}).waitFor()
+  assert.equal(await profile.locator('input[type=file]').count(),1)
+  assert.equal(await profile.getByLabel('Imagen de cabecera',{exact:true}).count(),0)
+  await profile.getByRole('button',{name:'Cerrar',exact:true}).click()
+  await profile.waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'Mis títulos',exact:true}).click()
+  await page.getByRole('heading',{name:'Primer paso',exact:true}).waitFor()
+  await page.goto(site+'/perfil/52')
+  await page.getByRole('heading',{name:'Atlas',exact:true}).waitFor()
+  assert.equal(await page.getByText('400 XP',{exact:true}).count(),1)
+  assert.equal(await page.locator('.profile-hero img[src="/gym.jpg"]').count(),0)
+  await page.setViewportSize({width:360,height:780})
+  console.log('Refinement: navegación móvil y de escritorio, mancuerna visible, rutas retiradas, perfiles, XP y títulos verificados')
 }

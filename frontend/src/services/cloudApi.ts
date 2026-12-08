@@ -191,7 +191,7 @@ export async function cloudApi(path:string,method='GET',body?:unknown){
       photoCleanupAt=Date.now()
       rpc('forge_photo_orphans').then(names=>names.length&&supabase.storage.from(photoBucket).remove(names)).catch(()=>{})
     }
-    return {version:'3.0 — Beyond Olympus',engine:'Supabase · almacenamiento privado'}
+    return {version:'3.0.1 — Beyond Olympus',engine:'Supabase · almacenamiento privado'}
   }
   if(parts[0]==='invitations'){
     return rpc('forge_invites',method==='GET'?{p_action:'list'}:method==='DELETE'?{p_action:'revoke',p_token:parts[1]}:

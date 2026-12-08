@@ -20,11 +20,9 @@ const Community=lazy(()=>import('./Community'))
 const Celebration=lazy(()=>import('./olympus/Celebration'))
 const Programs=lazy(()=>import('./beyond/Programs'))
 const Recovery=lazy(()=>import('./beyond/Recovery'))
-const MuscleMap=lazy(()=>import('./beyond/MuscleMap'))
 const PlateCalculator=lazy(()=>import('./beyond/PlateCalculator'))
 const Duels=lazy(()=>import('./beyond/Duels'))
 const Missions=lazy(()=>import('./beyond/Missions'))
-const Cosmetics=lazy(()=>import('./beyond/Cosmetics'))
 const Sharing=lazy(()=>import('./beyond/Sharing'))
 const DashboardModules=lazy(()=>import('./beyond/DashboardModules'))
 const SettingsPage=lazy(()=>import('./Settings'))
@@ -32,17 +30,18 @@ const SettingsPage=lazy(()=>import('./Settings'))
 const navigation=[
  ['Inicio','',House],['Entrenar','entrenar',Dumbbell],['Rutinas','rutinas',ClipboardList],['Ejercicios','ejercicios',Activity],
  ['Progreso','progreso',ChartNoAxesCombined],['Competir','ranking',Trophy],['Perfil','perfil',UserRound],['Calendario','calendario',CalendarDays],['Evolución física','evolucion',Flame],['Récords','records',Trophy],['Objetivos','objetivos',Target],['Configuración','configuracion',Settings],
- ['Programas','programas',ClipboardList],['Calculadora','discos',Plus],['Mapa muscular','mapa-muscular',Activity],
+ ['Programas','programas',ClipboardList],['Calculadora','discos',Plus],
  ['Recuperación','recuperacion',Flame],['Duelos','duelos',Trophy],['Misiones','misiones',Target],
- ['Personalización','personalizacion',UserRound],['Planes compartidos','compartidos',ClipboardList],
+ ['Planes compartidos','compartidos',ClipboardList],
 ] as const
 const mobileSections=[navigation[0],navigation[4],navigation[1],navigation[5],navigation[6]]
-const progressPages=['progreso','mapa-muscular','calendario','evolucion','records',...(cloudEnabled?['recuperacion']:[])]
+const progressPages=['progreso','calendario','evolucion','records',...(cloudEnabled?['recuperacion']:[])]
 const trainingPages=['entrenar','rutinas',...(cloudEnabled?['programas','compartidos']:[]),'ejercicios','discos']
-const profilePages=['perfil',...(cloudEnabled?['personalizacion']:[]),'objetivos','configuracion']
+const profilePages=['perfil','objetivos','configuracion']
 const competitivePages=['ranking',...(cloudEnabled?['duelos','misiones']:[])]
 const sideSections=[['Inicio',['']],['Entrenar',trainingPages],['Progreso',progressPages],['Competir',competitivePages],['Perfil',profilePages]] as const
 const invitationCode=()=>new URLSearchParams(location.hash.slice(1)).get('invitacion')||new URLSearchParams(location.search).get('invitacion')||''
+const retiredRoutes=new Map([['mapa-muscular','progreso'],['personalizacion','perfil']])
 const current=()=>window.location.pathname.replace(/^\/+|\/+$/g,'').split('/')
 
 function App(){
@@ -162,7 +161,13 @@ function App(){
    await reload().catch(()=>notify('Eliminado. La vista se actualizará al recuperar la conexión.'))
  }
  const logout=async()=>{try{await api('/logout','POST');await identify();go('')}catch(e){notify(e.message)}}
- const [page,id]=route
+ const [routePage,routeId]=route
+ const replacement=retiredRoutes.get(routePage)
+ const page=replacement||routePage
+ const id=replacement?undefined:routeId
+ useEffect(()=>{
+   if(replacement)history.replaceState(history.state,'','/'+replacement)
+ },[route,replacement])
  const active=store.workout?.find((r:Row)=>!r.data.ended)
  const today=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:prefs.timezone}).format(new Date())
  const title=navigation.find(([,key])=>key===page)?.[0]||'Inicio'
@@ -183,9 +188,9 @@ function App(){
  const tabs=section==='progreso'?progressPages:section==='entrenar'&&!id?trainingPages:section==='perfil'&&user?profilePages:section==='ranking'&&cloudEnabled&&user?competitivePages:[]
  const additions:Record<string,React.ReactNode>={
    programas:<Programs/>,recuperacion:<Recovery/>,discos:<PlateCalculator/>,duelos:<Duels id={id}/>,
-   misiones:<Missions/>,personalizacion:<Cosmetics/>,compartidos:<Sharing/>,
+   misiones:<Missions/>,compartidos:<Sharing/>,
  }
- const view=page==='mapa-muscular'?<MuscleMap/>:cloudEnabled&&additions[page]?additions[page]:
+ const view=cloudEnabled&&additions[page]?additions[page]:
   communityPages.includes(page)?<Community page={page} id={id}/>:page==='ejercicios'?<Library/>:page==='entrenar'?<Train id={id}/>:
   page==='rutinas'?<Routines/>:page==='progreso'||page==='records'?<Progress page={page} id={id}/>:
   ['calendario','evolucion','objetivos'].includes(page)?<Personal page={page}/>:page==='configuracion'?<SettingsPage/>:
@@ -221,8 +226,8 @@ function App(){
       </header>
       <main className="content">
        {rankStatus&&<div className="beyond-rank-status" role="status">{rankStatus}</div>}
-       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-3')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0</button>}
-       {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0</button>}
+       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-3')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0.1</button>}
+       {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0.1</button>}
        {tabs.length>0&&<nav className="section-tabs" aria-label="Secciones">{tabs.map(key=>{const item=navigation.find(([,value])=>value===key);return <a key={key} className={key===page?'active':''} href={'/'+key} onClick={e=>{e.preventDefault();go(key)}}>{item?.[0]}</a>})}</nav>}
        <Suspense fallback={<div className="loading">Cargando…</div>}>{view}</Suspense>
       </main>
@@ -231,9 +236,9 @@ function App(){
     <nav className="mobile-nav" aria-label="Principal">{mobileSections.map(([label,key,Icon])=><Nav key={key} {...{label,section:key,Icon,page:section,go}}/>)}</nav>
   </div>
   {cloudEnabled&&user&&account.userId&&<Suspense fallback={null}><Celebration key={account.userId} recording={page==='entrenar'&&Boolean(id&&active?.id===id)}/></Suspense>}
-  {news&&<Modal title="FORGE 3.0 — Beyond Olympus" onClose={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>
-    <ul className="beyond-news-list"><li>Modo rápido, temporizador persistente y calculadora de discos.</li>
-     <li>Programas, mapa muscular y diario de recuperación.</li><li>Duelos privados, misiones, XP, planes compartidos y personalización del perfil.</li></ul>
+  {news&&<Modal title="FORGE 3.0.1 — Beyond Olympus" onClose={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>
+    <ul className="beyond-news-list"><li>Competir abre directamente los rangos de Road to Olympus.</li>
+     <li>El perfil recupera su presentación original.</li><li>La mancuerna de Entrenar vuelve a verse en la navegación móvil.</li></ul>
     <button className="button primary" onClick={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>Entendido</button>
   </Modal>}
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
