@@ -152,8 +152,34 @@ function TrendChart({lines,unit,percent,large=false}:{lines:LineData[];unit:stri
     <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 5"/>
     <XAxis dataKey="date" tickFormatter={dateLabel} minTickGap={23} tick={{fill:'var(--muted)',fontSize:11}}/>
     <YAxis width={47} unit={percent?' %':undefined} tick={{fill:'var(--muted)',fontSize:11}} allowDecimals={!['reps','series'].includes(shownUnit)}/>
-    <Tooltip labelFormatter={value=>dateLabel(String(value))} contentStyle={{background:'var(--panel)',borderColor:'var(--line)'}}
-     formatter={value=>typeof value==='number'?format(value,shownUnit):'—'}/>
+    <Tooltip
+      labelFormatter={value => dateLabel(String(value))}
+      allowEscapeViewBox={{x:false,y:false}}
+      wrapperStyle={{
+        width:'min(250px, 100%)',
+        maxWidth:'100%',
+        pointerEvents:'none'
+      }}
+      contentStyle={{
+        background:'var(--panel)',
+        borderColor:'var(--line)',
+        borderRadius:'8px',
+        boxSizing:'border-box',
+        whiteSpace:'normal',
+        overflowWrap:'anywhere',
+        fontSize:'12px'
+      }}
+      itemStyle={{
+        whiteSpace:'normal',
+        overflowWrap:'anywhere',
+        lineHeight:1.4
+      }}
+      formatter={value =>
+        typeof value==='number'
+          ? format(value,shownUnit)
+          : '—'
+      }
+    />
     {lines.map(line=>{
      const {color,dash}=styleFor(line.key)
      return <Line key={line.key} dataKey={row=>row.values[line.key]??null} name={line.name}
