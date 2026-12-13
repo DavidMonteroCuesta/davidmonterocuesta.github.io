@@ -164,6 +164,21 @@ export async function verifyBeyond(browser,site,projectRef){
   await page.getByRole('button',{name:'Guardar y finalizar',exact:true}).click()
   await page.getByRole('heading',{name:'Resumen de la sesión'}).waitFor()
   await page.getByText('158 kg de volumen efectivo',{exact:true}).waitFor()
+
+  await page.getByRole('dialog',{
+    name:'Finalizar entrenamiento',
+    exact:true
+  }).waitFor({state:'hidden'})
+
+  await page.locator('.workout-top').getByText(
+    'Guardado',{exact:true}
+  ).waitFor()
+
+  assert.ok(
+    documents.get(workout.id)?.data.ended,
+    'El entrenamiento debe estar finalizado y guardado antes de consultar su evolución'
+  )
+
   await verifyEvolution(page,site,workout.id)
   await page.goto(site+'/rutinas')
   await page.getByRole('button',{name:'Crear rutina',exact:true}).click()
