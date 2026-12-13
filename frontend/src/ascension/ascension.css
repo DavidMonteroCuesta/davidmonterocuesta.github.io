@@ -42,9 +42,49 @@
 .asc-point{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px}
 .asc-point .field{min-width:min(100%,165px)}
 .asc-point-values{display:flex;flex-wrap:wrap;gap:4px 12px;list-style:none;padding:0;margin:6px 0;color:var(--muted);font-size:.79rem}
-@media(max-width:750px){
- .breadcrumb:has(.asc-sections) .mobile-brand span{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .forge-shell .topbar .asc-section-trigger{min-height:44px;padding-inline:6px;gap:4px}
+@media (max-width: 750px) {
+  .forge-shell .topbar:has(.asc-sections) {
+    gap: 8px;
+  }
+
+  .forge-shell .breadcrumb:has(.asc-sections) {
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .breadcrumb:has(.asc-sections) .mobile-brand {
+    flex: 0 0 auto;
+    margin-right: auto;
+  }
+
+  .breadcrumb:has(.asc-sections) .mobile-brand span {
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .forge-shell .topbar .asc-sections {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .forge-shell .topbar .asc-section-trigger {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+
+  .forge-shell .topbar .top-actions {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .forge-shell .topbar .top-bell {
+    flex-shrink: 0;
+  }
 }
 @media(max-width:820px){
  .asc-sections-dialog{inset:auto 0 0;margin:0 auto;width:min(540px,100%);max-height:min(76dvh,580px);border-radius:18px 18px 0 0}
