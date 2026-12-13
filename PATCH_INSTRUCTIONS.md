@@ -1,70 +1,104 @@
-# FORGE 3.0.1 — Beyond Olympus
+# FORGE 4.0 — ASCENSION
 
-Parche para la revisión pública `e4e9b13961f7b063a7e139518b45bcd53694c706` de `DavidMonteroCuesta/davidmonterocuesta.github.io`, con FORGE 3.0 instalado. Aplícalo sobre la raíz de tu carpeta `FORGE-Publicacion`.
+Base exacta del parche **FORGE 3.0.1 — Beyond Olympus Refinement**, revisión `c98c8ed71e0ccd6295a505970666db3db58dc00e` de `DavidMonteroCuesta/davidmonterocuesta.github.io`. Extrae el ZIP sobre la raíz de `FORGE-Publicacion`.
 
 ## Cambios
 
-- Se retiró la pantalla independiente del mapa muscular y sus accesos de Inicio y Progreso. La antigua URL `/mapa-muscular` abre `/progreso`. El selector anatómico del diario sigue disponible para registrar molestias. Se conservan las estadísticas musculares, los filtros y los rangos.
-- **Entrenar** recupera el contraste de la mancuerna original de FORGE 2.2. La navegación móvil conserva las cinco posiciones y el estilo del botón central.
-- El perfil recupera su presentación original. Conserva la foto de perfil, la biografía, los logros, los títulos y las estadísticas autorizadas. El perfil propio consulta el nivel y la XP de misiones a través de la RPC de Misiones. Los perfiles ajenos muestran los niveles y logros que expone el perfil original según los permisos existentes. Se retiraron los fondos, marcos, banners, vitrina y editor de cosméticos de la interfaz. La antigua URL `/personalizacion` abre `/perfil`.
-- El acceso a **Competir** abre los rangos de Olympus desde el menú móvil y el lateral. `/ranking` puede mostrar Rangos sin redirección. Las rutas directas a las otras pestañas, Duelos y Misiones siguen disponibles.
+- Entrenamientos y rutinas aplican las mismas reglas de tipo e intensidad. Calentamiento y aproximación ocultan y limpian el RIR al elegirlos. «Al fallo» fija RIR 0. En las demás series compatibles, RIR 0 y RIR sin registrar son distintos. Los descensos se registran dentro de la serie, con sus propios valores y confirmación de realización. Para quitar los descensos al cambiar de tipo hay que confirmar. Se admiten hasta 12 por serie. Back-off permite indicar la carga reducida. Al duplicar se copian los objetivos y cada tramo vuelve a quedar pendiente.
+- El resumen de sesión distingue series completadas, efectivas, de preparación y al fallo. Cuenta una drop set como una sola serie efectiva y suma únicamente los tramos realizados a su volumen. En programas, la progresión de carga se aplica también a los descensos. Cada tramo conserva sus repeticiones e intensidad.
+- **Progreso → Evolución muscular** muestra carga máxima, carga media de trabajo, volumen total, volumen efectivo, 1RM estimado, repeticiones completadas y series efectivas. Agrupa por músculo principal, permite filtrar por fechas y favoritos, y ofrece valores absolutos y porcentuales. La leyenda permite elegir hasta seis líneas por grupo. Las gráficas se pueden plegar, ampliar y consultar por fecha, con acceso a las sesiones.
+- **Entrenar**, **Progreso**, **Competir** y **Perfil** muestran un selector de sección en el encabezado. En móvil se abre desde abajo. En escritorio se ancla al selector. Se puede cerrar con Escape, el botón de cerrar, un toque fuera o, en móvil, deslizando hacia abajo desde el asa. **Competir** sigue abriendo Rangos en cloud. La navegación móvil conserva Inicio, Progreso, Entrenar, Competir y Perfil.
 
 ## Archivos nuevos
 
-Ninguno. El ZIP incluye los archivos modificados completos y esta guía.
+- `frontend/scripts/verify-ascension.mjs`
+- `frontend/src/ascension/MuscleEvolution.tsx`
+- `frontend/src/ascension/SectionSelector.tsx`
+- `frontend/src/ascension/SeriesFields.tsx`
+- `frontend/src/ascension/ascension.css`
+- `frontend/src/ascension/sections.ts`
+- `frontend/src/ascension/series.ts`
+- `supabase/tests/ascension.sql`
 
 ## Archivos modificados que debes sustituir
 
 - `PATCH_INSTRUCTIONS.md`
+- `frontend/e2e/forge.spec.ts`
 - `frontend/index.html`
-- `frontend/public/beyond-art.svg`
 - `frontend/scripts/verify-beyond.mjs`
+- `frontend/scripts/verify-pages.mjs`
 - `frontend/src/Community.tsx`
-- `frontend/src/beyond/DashboardModules.tsx`
-- `frontend/src/beyond/Missions.tsx`
-- `frontend/src/beyond/anatomy.tsx`
-- `frontend/src/beyond/beyond.css`
-- `frontend/src/beyond/shared.tsx`
+- `frontend/src/Routines.tsx`
+- `frontend/src/Train.tsx`
+- `frontend/src/beyond/programModel.ts`
 - `frontend/src/forge2.css`
 - `frontend/src/main.tsx`
+- `frontend/src/olympus/RankedPage.tsx`
+- `frontend/src/olympus/olympus.css`
 - `frontend/src/services/cloudApi.ts`
+- `supabase/tests/run-postgres.sh`
 
-## Archivos que debes eliminar
+## Archivos obsoletos que debes eliminar
 
-- `frontend/src/beyond/Cosmetics.tsx`
-- `frontend/src/beyond/MuscleMap.tsx`
+Ninguno.
 
-El archivo `frontend/public/beyond-anatomy.svg` se conserva en tu instalación. Lo usa el diario de recuperación.
+## Instalación sobre FORGE 3.0.1 en Windows
 
-## Instalación sobre FORGE 3.0
-
-1. Guarda en Git o en una copia el estado actual de `FORGE-Publicacion`.
-2. Extrae el ZIP sobre la raíz de `FORGE-Publicacion` y sustituye los archivos anteriores. Elimina en VS Code los dos archivos de la lista de bajas.
-3. **SQL necesario: ninguno.** Conserva las 14 migraciones instaladas. Las tablas, RPC, políticas, objetos de Storage, datos de perfil y recompensas históricas permanecen en Supabase.
-4. Usa la configuración existente de `frontend/.env.local` y Node 24. Desde PowerShell en VS Code:
+1. Cierra las sesiones de entrenamiento en curso o comprueba que indiquen **Guardado**. Guarda una copia de tu carpeta de trabajo o el estado actual en Git. La copia de datos personales se puede descargar desde **Perfil → Configuración**.
+2. En la terminal PowerShell de VS Code, sitúate en la raíz de `FORGE-Publicacion` y comprueba la revisión. Si tu copia contiene cambios propios, revisa el diff de los archivos afectados antes de sustituirlos.
 
    ```powershell
-   cd frontend
-   npm ci
-   $env:VITE_FORGE_BACKEND = 'cloud'
-   npm run build
+   git rev-parse HEAD
+   git status --short
+   $forgePatch = Join-Path (Join-Path $env:USERPROFILE 'Downloads') 'FORGE-4.0-ASCENSION-PATCH.zip'
+   Expand-Archive -LiteralPath $forgePatch -DestinationPath (Get-Location).Path -Force
+   git status --short
    ```
 
-5. Revisa el diff y publica por tu procedimiento habitual de GitHub Pages cuando termines. Al abrir la PWA de nuevo, acepta **Actualizar FORGE** si aparece. Comprueba en tu teléfono **Entrenar**, **Competir**, **Perfil** y **Recuperación** antes de dar el cambio por cerrado.
+   Ajusta `$forgePatch` si has guardado el ZIP en otra carpeta.
 
-Para revertir el parche, recupera los archivos de la versión 3.0, incluidos los dos eliminados, y vuelve a publicar esa revisión. La reversión es de frontend y usa la misma base de datos.
+3. **SQL necesario en Supabase: ninguno.** Se mantienen las 14 migraciones instaladas en su orden original. `supabase/tests/ascension.sql` es una prueba de integración para una instancia desechable.
+4. Usa Node.js 24 y la configuración cloud que ya tienes en `frontend/.env.local`. Las variables de GitHub Actions y las dependencias permanecen como en 3.0.1. Desde la raíz:
 
-## Pruebas y verificaciones pendientes
+   ```powershell
+   Set-Location frontend
+   npm ci
+   npx playwright install chromium
+   $env:VITE_FORGE_BACKEND = 'cloud'
+   npm run build
+   node scripts/verify-pages.mjs
+   $env:VITE_FORGE_BACKEND = 'legacy'
+   npm run build
+   Remove-Item Env:VITE_FORGE_BACKEND
+   Set-Location ..
+   ```
+
+   Para ejecutar también Playwright legacy y PostgreSQL desde PowerShell con WSL y Docker habilitados, usa `wsl sh tests/e2e.sh` y `wsl sh supabase/tests/run-postgres.sh` desde la raíz. El entorno Linux debe tener sus propias dependencias Node, Chromium y el entorno Python `.venv` del proyecto. La verificación Pages debe usar el `dist` de una compilación cloud, antes de generar la compilación legacy.
+
+5. Publica por el procedimiento manual habitual de GitHub Pages. Abre la instalación web y acepta **Actualizar FORGE** si la PWA lo ofrece. En el teléfono, comprueba el panel de secciones, abre **Evolución muscular** con datos reales y confirma que puedes editar un entrenamiento existente y guardar uno nuevo.
+
+## Compatibilidad con los registros anteriores
+
+Los entrenamientos, rutinas y copias personales siguen usando sus documentos JSON. Una serie sin tipo se interpreta como normal y su RIR sigue sin registrar si el dato falta. Los controles aplican las nuevas reglas al cambiar tipo o intensidad y al crear copias. Leer o guardar otro campo de una serie histórica conserva sus datos originales. La etiqueta histórica «Descendente» sigue siendo válida. Las exportaciones personales conservan los campos opcionales, incluido el detalle de los descensos. El intercambio de rutinas y programas entre amigos conserva el formato y los permisos anteriores. El detalle de intensidad y descensos de las plantillas privadas no se transmite en ese formato de intercambio.
+
+Las nuevas estadísticas usan sesiones finalizadas, series marcadas como hechas y el día de inicio en **Europe/Madrid**. Son personales. Las gráficas individuales, los récords anteriores y los criterios de Olympus conservan sus cálculos. Por día, los máximos usan el mejor tramo válido, la media usa las cargas de los tramos de trabajo y el volumen, las repeticiones y las series se suman. Las mancuernas se muestran por unidad en carga y 1RM, con el factor dos aplicado solo al volumen. Las cargas por lado, las convenciones Smith y las variantes de equipamiento se identifican en las líneas. El 1RM usa Epley o Brzycki según tus preferencias y se limita a las modalidades y al intervalo de 1 a 10 repeticiones que ya admite FORGE. El volumen se expresa en kg × repeticiones. Cardio, tiempos y cargas de asistencia quedan fuera de las métricas que requieren cargas externas o repeticiones compatibles. La vista relativa empieza en el primer registro positivo del periodo. Un ejercicio con solo ceros puede aparecer en modo absoluto y su variación se indica como no disponible.
+
+## Resultados de verificación
 
 | Comprobación | Resultado |
 | --- | --- |
-| TypeScript y Vite | Compilaciones cloud y legacy completadas. Vite informó avisos de tamaño de bloque y directivas de Lucide |
-| Backend Python | Compilación de módulos correcta y 13 pruebas aprobadas |
-| Playwright legacy | 4 pruebas aprobadas. Cubren cuenta, entrenamiento, progreso, comunidad, navegación móvil y selectores |
-| GitHub Pages y PWA | Verificación local aprobada en Chromium. Se probaron el fallback 404, el manifiesto, el service worker, las dos entradas de Competir, las URL retiradas y las rutas directas a las otras pestañas |
-| Descarga de datos y sincronización sin conexión | El navegador confirmó «Guardado localmente · pendiente», conservó el cambio tras recargar sin conexión y lo sincronizó en la misma sesión al volver en línea. El escenario usa respuestas aisladas del SDK de Supabase |
-| Perfil y diario | Se verificaron la foto de perfil, los perfiles propio y ajeno, la XP, los títulos, las misiones y el registro de molestias desde la vista posterior del diario. El navegador no hizo peticiones a cosméticos |
-| PostgreSQL local | Se aplicaron las 14 migraciones existentes en una instancia desechable y pasaron las pruebas del repositorio |
-| Docker | La reconstrucción y el intento de prueba de humo quedaron bloqueados por falta de espacio en el almacenamiento local de Docker |
+| TypeScript y Vite | Compilaciones cloud y legacy aprobadas con Node.js 24. Rolldown avisó sobre las directivas «use client» de Lucide. |
+| Playwright legacy | 4 pruebas aprobadas. Cuenta, rutinas, entrenamiento, progreso con grupo personalizado, privacidad, amistades, clasificación, comparador y navegación móvil. |
+| GitHub Pages y PWA | Chromium, contra un servidor local con fallback `404.html` y respuestas simuladas del SDK de Supabase. Rutas directas, historial, catálogo, invitación, manifiesto, service worker y navegación offline comprobados. |
+| Series y trabajo sin conexión | Cambios de tipo, RIR vacío frente a cero, confirmación y cancelación al quitar descensos, duplicación, rutina y programa, persistencia al recargar y sincronización sin duplicar la sesión. La prueba conserva «Guardado localmente · pendiente». |
+| Evolución muscular y navegación | Cálculos con 1.600 sesiones sintéticas, casos con cero inicial y fechas en Madrid, métricas y filtros sin peticiones adicionales al API, gráfico a 360 px, apertura de sesión, teclado, recuperación del foco y cierre táctil. |
+| PostgreSQL 16 desechable | Las 14 migraciones y las pruebas de aislamiento, Olympus y Beyond pasaron. La prueba nueva confirmó que los entrenamientos antiguos y los descensos coexisten, sobreviven a la copia y restauración personal y mantienen la puntuación competitiva del mismo tramo principal. |
+| Backend Python | 13 pruebas aprobadas. Starlette avisó de la futura retirada del uso de `httpx` en su cliente de pruebas. |
 
-La verificación del despliegue queda pendiente de tu publicación manual. Comprueba también la actualización del service worker en tu PWA instalada y el icono en tu dispositivo físico.
+Quedan pendientes la comprobación en la URL publicada, la actualización de una PWA ya instalada y el comportamiento en un teléfono físico con Safari o Chrome. Las pruebas cloud usaron respuestas aisladas y la verificación SQL utilizó PostgreSQL local.
+
+## Reversión a FORGE 3.0.1
+
+1. Desde **Configuración**, descarga una copia personal actualizada si ya has usado los descensos.
+2. Recupera los archivos modificados desde tu copia previa o desde `c98c8ed71e0ccd6295a505970666db3db58dc00e`. Retira los ocho archivos de la lista de nuevos. Conserva cualquier cambio propio que hayas hecho después.
+3. Compila en modo cloud y publica manualmente el frontend anterior. La misma base de datos sirve para ambas versiones. FORGE 3.0.1 muestra las cargas principales. Para consultar el detalle de los descensos guardados, vuelve a utilizar FORGE 4.0 o revisa tu exportación.

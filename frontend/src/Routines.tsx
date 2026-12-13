@@ -1,3 +1,5 @@
+import {DropFields,SeriesTypeFields} from './ascension/SeriesFields'
+import {patchSeries} from './ascension/series'
 import {lazy,Suspense,useState} from 'react'
 import {Archive,ArrowDown,ArrowUp,ClipboardList,Copy,Play,Plus,Trash2} from 'lucide-react'
 import {Data,Empty,Field,Modal,PageTitle,quantity,Row,Sport,useAction,useApp,uuid} from './core'
@@ -35,11 +37,20 @@ function RoutineEditor({row,exercises,busy,close,commit}:any){
   <div className="actions">{weekdays.map((day,i)=><label className="check chip" key={day}><input type="checkbox" checked={draft.days?.includes(i)||false} onChange={e=>write('days',e.target.checked?[...(draft.days||[]),i]:(draft.days||[]).filter((d:number)=>i!==d))}/>{day}</label>)}</div>
   <div className="stack">{draft.exercises.map((item:Data,index:number)=>{
     const ex=exercises.find((e:Data)=>e.id===item.exerciseId)||{name:'Ejercicio no disponible'}
+    const repetition=!['cardio','duration','loaded_duration'].includes(ex.mode)
+    const targets={sets:'Series',...(repetition?{reps:'Reps mín.',maxReps:'Reps máx.'}:{duration:'Duración (s)'}),
+      ...(!['body','cardio','duration'].includes(ex.mode)?{weight:ex.mode==='assisted'?'Ayuda (kg)':'Peso (kg)'}:{}),
+      ...(ex.mode==='cardio'?{distance:'Distancia (km)'}:{}),rest:'Descanso (s)'}
+    const changeSeries=(changes:Data)=>write('exercises',draft.exercises.map((entry,i)=>i===index?patchSeries(entry,changes,ex.mode):entry))
     return <section className="panel tile" key={item.uid||index} draggable onDragStart={()=>setDrag(index)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(drag!==null)move(drag,index);setDrag(null)}}>
       <div className="routine-row"><Sport exercise={ex}/><b>{ex.name}</b><button type="button" aria-label="Subir ejercicio" className="icon-button" disabled={!index} onClick={()=>move(index,index-1)}><ArrowUp size={15}/></button><button type="button" aria-label="Bajar ejercicio" className="icon-button" disabled={index===draft.exercises.length-1} onClick={()=>move(index,index+1)}><ArrowDown size={15}/></button><button type="button" aria-label="Quitar ejercicio" className="icon-button danger" onClick={()=>write('exercises',draft.exercises.filter((_:Data,i:number)=>i!==index))}><Trash2 size={15}/></button></div>
-      <div className="routine-row">{Object.entries({sets:'Series',reps:'Reps mín.',maxReps:'Reps máx.',weight:'Peso (kg)',rest:'Descanso (s)',rir:'RIR'}).map(([key,label])=><Field key={key} label={label}><input type="number" min={key==='sets'?1:0} max={key==='sets'?100:undefined} step={key==='weight'?.1:1} required={['sets','reps','rest'].includes(key)} value={item[key]??''} onChange={e=>patch(index,key,quantity(e.target.value))}/></Field>)}</div>
+      <div className="routine-row">{Object.entries(targets).map(([key,label])=><Field key={key} label={label}><input type="number" min={key==='sets'?1:0} max={key==='sets'?100:undefined} step={['weight','distance'].includes(key)?'any':1} required={['sets','reps','rest'].includes(key)} value={item[key]??''} onChange={e=>patch(index,key,quantity(e.target.value))}/></Field>)}</div>
+      <details className="inline-details"><summary>Tipo de serie e intensidad{item.type?' · '+item.type:''}</summary>
+        <div className="form-grid"><SeriesTypeFields value={item} mode={ex.mode} rirLabel={'RIR objetivo de '+ex.name} onChange={changeSeries}/></div>
+        <DropFields value={item} mode={ex.mode} index={index+1} onChange={changeSeries} template/>
+      </details>
     </section>
   })}</div>
   <div className="actions"><button className="button secondary" type="button" onClick={()=>setPicker(true)}><Plus size={16}/> Añadir ejercicio</button><button className="button primary" disabled={busy}>Guardar rutina</button>{!!row.revision&&<><button type="button" className="button secondary" disabled={busy} onClick={()=>commit({...draft,name:draft.name+' · Copia',archived:false},true)}><Copy size={15}/> Duplicar</button><button type="button" className="button secondary" disabled={busy} onClick={()=>commit({...draft,archived:!draft.archived})}><Archive size={15}/>{draft.archived?'Restaurar':'Archivar'}</button></>}</div>
- </form>{picker&&<PickExercise onClose={()=>setPicker(false)} onPick={ex=>{write('exercises',[...draft.exercises,{uid:uuid(),exerciseId:ex.id,sets:3,reps:10,rest:90}]);setPicker(false)}}/>}</Modal>
+ </form>{picker&&<PickExercise onClose={()=>setPicker(false)} onPick={ex=>{write('exercises',[...draft.exercises,{uid:uuid(),exerciseId:ex.id,sets:3,...(['cardio','duration','loaded_duration'].includes(ex.mode)?{}:{reps:10}),rest:90}]);setPicker(false)}}/>}</Modal>
 }

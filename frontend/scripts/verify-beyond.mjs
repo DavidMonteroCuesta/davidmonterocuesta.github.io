@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {choosePlates} from '../src/beyond/plates.ts'
+import {madridDate} from '../src/ascension/series.ts'
+import {checkMobileSection,editDropSet,goSection,verifyEvolution} from './verify-ascension.mjs'
 
 export async function verifyBeyond(browser,site,projectRef){
   const limited=choosePlates(100,20,0,{25:1,20:1,15:1})
@@ -123,6 +125,7 @@ export async function verifyBeyond(browser,site,projectRef){
   await page.getByRole('button',{name:'Modo rápido'}).click()
   await page.getByRole('textbox',{name:'Peso (kg) serie 1',exact:true}).fill('12,5')
   await page.getByRole('textbox',{name:'Reps serie 1',exact:true}).fill('8')
+  await editDropSet(page)
   await page.getByRole('button',{name:'Completar serie 1'}).click()
   await page.getByRole('button',{name:'Pausar',exact:true}).click()
   await page.getByText('Descanso pausado',{exact:false}).first().waitFor()
@@ -152,8 +155,46 @@ export async function verifyBeyond(browser,site,projectRef){
   await page.waitForFunction(()=>[...document.querySelectorAll('[role=status]')].some(element=>element.textContent==='Guardado'))
   const written=documents.get(workout.id)
   assert.equal(written.data.exercises[0].sets[0].weight,14.75)
+  const set=written.data.exercises[0].sets[0]
+  assert.equal(set.type,'Drop set')
+  assert.deepEqual(set.drops.map(drop=>[drop.weight,drop.reps,drop.done]),[[10,4,true]])
   assert.equal([...documents.values()].filter(row=>row.kind==='workout').length,1)
   assert.ok(mutations>=5)
+  await page.getByRole('button',{name:'Finalizar',exact:true}).click()
+  await page.getByRole('button',{name:'Guardar y finalizar',exact:true}).click()
+  await page.getByRole('heading',{name:'Resumen de la sesión'}).waitFor()
+  await page.getByText('158 kg de volumen efectivo',{exact:true}).waitFor()
+  await verifyEvolution(page,site,workout.id)
+  await page.goto(site+'/rutinas')
+  await page.getByRole('button',{name:'Crear rutina',exact:true}).click()
+  const editor=page.getByRole('dialog',{name:'Crear rutina',exact:true})
+  await editor.getByLabel('Nombre',{exact:true}).fill('Rutina con descensos')
+  await editor.getByRole('button',{name:'Añadir ejercicio',exact:true}).click()
+  await page.getByRole('button',{name:/Press plano con barra/}).click()
+  await editor.getByLabel('Peso (kg)',{exact:true}).fill('20')
+  await editor.getByText('Tipo de serie e intensidad',{exact:true}).click()
+  await editor.getByRole('combobox',{name:'Tipo',exact:true}).click()
+  await editor.getByRole('option',{name:'Drop set / descendente',exact:true}).click()
+  await editor.getByRole('button',{name:'Añadir descenso',exact:true}).click()
+  await editor.getByRole('textbox',{name:'Peso (kg) descenso 1 de serie 1'}).fill('10')
+  await editor.getByRole('textbox',{name:'Reps descenso 1 de serie 1'}).fill('4')
+  await editor.getByRole('button',{name:'Guardar rutina',exact:true}).click()
+  await page.getByRole('heading',{name:'Rutina con descensos',exact:true}).waitFor()
+  const routine=[...documents.values()].find(row=>row.kind==='routine')
+  assert.equal(routine.data.exercises[0].drops[0].weight,10)
+  const program={id:'ascension-plan',kind:'program',revision:1,updated_at:new Date().toISOString(),
+    data:{name:'Plan de prueba',status:'active',start:madridDate.format(new Date()),
+      weeks:[{kg:5,reps:6,sets:1,slots:[{id:'slot-a',day:0,routine:routine.id}]}]}}
+  documents.set(program.id,program)
+  await page.goto(site+'/entrenar?rutina='+routine.id+'&programa='+program.id+'&dia=slot-a')
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
+  await page.getByRole('heading',{name:'Entrenamiento en curso',exact:true}).waitFor()
+  const planned=[...documents.values()].find(row=>row.kind==='workout'&&row.data.program?.id===program.id)
+  assert.ok(planned)
+  const plannedSets=planned.data.exercises[0].sets
+  assert.equal(plannedSets.length,1)
+  assert.deepEqual([plannedSets[0].weight,plannedSets[0].reps,plannedSets[0].type],[25,6,'Drop set'])
+  assert.deepEqual(plannedSets[0].drops.map(drop=>[drop.weight,drop.reps,drop.done]),[[15,4,false]])
   assert.deepEqual(cosmeticRequests,[])
   assert.deepEqual(errors,[])
   await page.close()
@@ -163,7 +204,7 @@ export async function verifyBeyond(browser,site,projectRef){
 
 async function verifyRefinement(page,site){
   const retired=page.getByRole('link',{name:/^(Mapa muscular|Personalización)$/})
-  const community=page.getByRole('navigation',{name:'Comunidad',exact:true})
+  const community=page.getByRole('navigation',{name:'Secciones de Competir',exact:true})
   const ranks=community.getByRole('button',{name:'Rangos',exact:true})
   await page.evaluate(()=>localStorage.setItem('forge-beyond-home:51',JSON.stringify({order:['map','program','rank','missions','duels'],hidden:[]})))
   await page.goto(site+'/')
@@ -180,19 +221,20 @@ async function verifyRefinement(page,site){
   await mobile.getByRole('link',{name:'Competir',exact:true}).click()
   await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
   assert.equal(new URL(page.url()).pathname,'/ranking')
-  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
-  await community.getByRole('button',{name:'Clasificación',exact:true}).click()
+  await ranks.waitFor()
+  await checkMobileSection(page)
+  await goSection(page,'Competir','Clasificación')
   await page.waitForURL(site+'/ranking/clasificacion')
-  assert.equal(await community.getByRole('button',{name:'Clasificación',exact:true}).getAttribute('aria-pressed'),'true')
+  await community.getByRole('button',{name:'Clasificación',exact:true}).waitFor()
   await page.goBack()
   await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
   assert.equal(new URL(page.url()).pathname,'/ranking')
-  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
+  await ranks.waitFor()
 
   for(const [route,label] of [['clasificacion','Clasificación'],['comparar','Comparar'],['amigos','Amigos'],['grupos','Grupos'],['actividad','Actividad']]){
     assert.equal((await page.goto(site+'/ranking/'+route)).status(),404)
     await community.getByRole('button',{name:label,exact:true}).waitFor()
-    assert.equal(await community.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true')
+    assert.equal(await community.getByRole('button',{name:label,exact:true}).getAttribute('aria-expanded'),'false')
     assert.equal(new URL(page.url()).pathname,'/ranking/'+route)
   }
 
@@ -204,8 +246,15 @@ async function verifyRefinement(page,site){
   const desktop=page.locator('aside.sidebar')
   await desktop.getByRole('link',{name:'Competir',exact:true}).click()
   await page.getByRole('heading',{name:'Rangos musculares',exact:true}).waitFor()
-  assert.equal(await ranks.getAttribute('aria-pressed'),'true')
+  await ranks.waitFor()
   assert.equal(new URL(page.url()).pathname,'/ranking')
+  await ranks.click()
+  const desktopMenu=page.getByRole('dialog',{name:'Secciones de Competir'})
+  await desktopMenu.waitFor()
+  const anchor=await ranks.boundingBox()
+  const menu=await desktopMenu.boundingBox()
+  assert.ok(Math.abs(anchor.x-menu.x)<10)
+  await desktopMenu.getByRole('button',{name:'Cerrar secciones'}).click()
 
   await page.goto(site+'/personalizacion')
   await page.waitForURL(site+'/perfil')

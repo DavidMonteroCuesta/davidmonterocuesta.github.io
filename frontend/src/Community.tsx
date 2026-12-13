@@ -8,6 +8,7 @@ import {cloudEnabled} from './services/supabase'
 import {EquippedTitle,RankTag} from './olympus/RankArt'
 import {useRankedSummary} from './olympus/service'
 import {accountExperienceProgress,useQuery} from './beyond/shared'
+import {competitionView} from './ascension/sections'
 
 const RankedPage=lazy(()=>import('./olympus/RankedPage'))
 const path='/community'
@@ -15,7 +16,6 @@ const areaLabels={workouts:'Entrenamientos',statistics:'Estadísticas y comparad
 const scopes={private:'Solo yo',friends:'Amigos',groups:'Grupos seleccionados',selected:'Usuarios autorizados'}
 const alerts={friend:'Amistades',group:'Grupos',achievement:'Logros',cheer:'Felicitaciones',record:'Récords'}
 const groupIcons={dumbbell:Dumbbell,bolt:Zap,trophy:Trophy,target:Target}
-const accountTabs={clasificacion:'Clasificación',comparar:'Comparar',amigos:'Amigos',grupos:'Grupos',actividad:'Actividad'}
 const scoreLabels={sessions:'Entrenamientos',days:'Días activos',weeks:'Semanas con objetivo cumplido',sets:'Series de trabajo',duration:'Duración de entrenamiento',records:'Récords personales',
  load:'Carga máxima',rm:'1RM estimado',atReps:'Carga a las mismas repeticiones',relative:'Fuerza relativa',delta:'Mejora en kg',percent:'Mejora porcentual',
  reps:'Repeticiones',frequency:'Frecuencia por ejercicio',volume:'Volumen por ejercicio',distance:'Distancia',cardio:'Duración de cardio',pace:'Velocidad media'}
@@ -51,12 +51,10 @@ export default function Community({page,id}:{page:string,id?:string}){
  if(cloudEnabled&&page==='perfil'&&id==='titulos')return <><PageTitle title="Mis títulos" description="Colección personal de Road to Olympus." action={<button className="button secondary" onClick={()=>go('perfil')}>Volver al perfil</button>}/><Suspense fallback={<div className="loading">Cargando títulos…</div>}><RankedPage initial="titles" compact/></Suspense></>
  if(page==='perfil')return <Athlete key={id||'self'} id={id}/>
  if(page==='notificaciones')return <Notifications/>
- const tabs=cloudEnabled?{rangos:'Rangos',...accountTabs}:accountTabs
- const tab=id&&Object.hasOwn(tabs,id)?id:cloudEnabled?'rangos':'clasificacion'
+ const tab=competitionView(id,cloudEnabled)
  return <>
   <PageTitle title="Ranking" description="Comparte tus marcas y sigue la evolución de tu grupo."/>
-  <nav aria-label="Comunidad" className="segment-tabs">{Object.entries(tabs).map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>go('ranking/'+key)}>{label}</button>)}</nav>
-  {tab==='rangos'?<Suspense fallback={<div className="loading">Cargando rangos…</div>}><RankedPage key={location.search}/></Suspense>:tab==='amigos'?<Friends/>:tab==='grupos'?<Clubs/>:tab==='actividad'?<ActivityFeed/>:<Competition key={tab} compare={tab==='comparar'}/>}
+  {tab==='rangos'?<Suspense fallback={<div className="loading">Cargando rangos…</div>}><RankedPage/></Suspense>:tab==='amigos'?<Friends/>:tab==='grupos'?<Clubs/>:tab==='actividad'?<ActivityFeed/>:<Competition key={tab} compare={tab==='comparar'}/>}
  </>
 }
 

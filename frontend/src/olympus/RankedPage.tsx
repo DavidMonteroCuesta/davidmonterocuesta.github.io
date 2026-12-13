@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import {Award,ChevronRight,Medal,Search,Share2,Swords,Trophy} from 'lucide-react'
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Data,Empty,Field,fold,useAction,useApp} from '../core'
@@ -10,7 +10,7 @@ import {useRankedHome,useRankedResource} from './service'
 
 import {RankJourney} from '../beyond/RankJourney'
 
-const views={personal:'Mis rangos',board:'Clasificación',compare:'Comparar',history:'Historial',titles:'Títulos',badges:'Insignias'}
+import {rankPath,rankView,type RankView} from '../ascension/sections'
 const periodOptions=[{value:'current',label:'Últimos 90 días'},{value:'historical',label:'Histórico'}]
 const modes=[{value:'absolute',label:'Fuerza absoluta'},{value:'relative',label:'Fuerza relativa'}]
 const lineColors=['#b9f45d','#79bafa','#f49e78','#bf9cff','#76d3b3','#fae081']
@@ -19,18 +19,20 @@ const find=(scores:Score[],scope:string,subject:string,mode:string)=>scores.find
 const exerciseLabel=(list:Data[],id:string)=>list.find(ex=>ex.id===id)?.name||id
 const rankingTitle=(exercises:Data[],scope:string,subject:string)=>scope==='global'?'Rango global':scope==='exercise'?exerciseLabel(exercises,subject):subject
 
-export default function RankedPage({initial='personal',compact=false}:{initial?:keyof typeof views;compact?:boolean}){
+export default function RankedPage({initial='personal',compact=false}:{initial?:RankView;compact?:boolean}){
   const {exercises,go}=useApp()
-  const [view,setView]=useState(new URLSearchParams(location.search).get('vista')==='history'&&!compact?'history':initial)
+  const view=compact?initial:rankView(location.search)
+  const urlMuscle=new URLSearchParams(location.search).get('musculo')
+  const setView=(next:RankView)=>go(rankPath(next,next==='compare'?muscle:undefined))
   const [period,setPeriod]=useState('current')
   const [mode,setMode]=useState('absolute')
-  const [muscle,setMuscle]=useState(new URLSearchParams(location.search).get('musculo')||'')
+  const [muscle,setMuscle]=useState(urlMuscle||'')
+  useEffect(()=>{if(urlMuscle!=null)setMuscle(urlMuscle)},[urlMuscle])
   const result=useRankedHome(period)
   const home=result.data
   if(!cloudEnabled)return <div className="panel"><Empty title="FORGE Ranked usa Supabase" icon={Swords}/></div>
   return <section className="olympus-page" aria-label="Road to Olympus">
-    {!compact&&<nav className="olympus-tabs" aria-label="Road to Olympus">{Object.entries(views).map(([key,label])=>
-      <button key={key} className="button secondary" aria-pressed={view===key} onClick={()=>setView(key as keyof typeof views)}>{label}</button>)}</nav>}
+
     {result.error&&<p className="error" role="alert">{result.error} <button className="button secondary" onClick={result.refresh}>Reintentar</button></p>}
     {!result.error&&!home&&<div className="loading" role="status">Cargando rangos…</div>}
     {home&&(view==='personal'||view==='board'||view==='compare')&&<div className="olympus-controls">

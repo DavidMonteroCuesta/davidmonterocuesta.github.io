@@ -4,6 +4,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {verifyBeyond} from './verify-beyond.mjs'
+import {goSection,verifySeriesMath} from './verify-ascension.mjs'
 const folder=path.resolve('dist')
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
   '.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'}
@@ -29,7 +30,8 @@ try{
   let catalog=false
   let projectRef
   page.on('pageerror',error=>errors.push(error.message))
-  await page.route(/\.supabase\.co\/rest\/v1\/forge_catalog/,async route=>{
+  await page.route(/\.supabase\.co\//,async route=>{
+    if(new URL(route.request().url()).pathname!=='/rest/v1/forge_catalog')return route.abort('blockedbyclient')
     catalog=true
     projectRef=new URL(route.request().url()).hostname.split('.')[0]
     assert.ok(route.request().headers().apikey.startsWith('sb_publishable_'))
@@ -53,6 +55,7 @@ try{
   await page.getByRole('heading',{name:'Ranking'}).waitFor()
   await page.context().setOffline(false)
   assert.equal(errors.length,0,errors.join('\n'))
+  verifySeriesMath()
   await verifyOlympus(projectRef)
   await verifyBeyond(browser,site,projectRef)
   console.log('Pages: ruta directa con 404.html, navegación móvil, formulario Supabase, catálogo por SDK y manifiesto comprobados')
@@ -122,8 +125,7 @@ async function verifyOlympus(projectRef){
   const download=await pendingDownload
   assert.equal(download.suggestedFilename(),'forge-ascenso.svg')
   assert.match(await readFile(await download.path(),'utf8'),/600 puntos/)
-  const navigation=page.getByRole('navigation',{name:'Road to Olympus'})
-  await navigation.getByRole('button',{name:'Mis rangos'}).click()
+  await goSection(page,'Competir','Rangos')
   await page.getByRole('heading',{name:'Rangos musculares'}).waitFor()
   const mode=page.getByRole('combobox',{name:'Modalidad'})
   await mode.focus()
@@ -131,16 +133,16 @@ async function verifyOlympus(projectRef){
   await page.getByRole('option',{name:'Fuerza relativa'}).waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await mode.getAttribute('aria-expanded'),'false')
-  await navigation.getByRole('button',{name:'Clasificación'}).click()
+  await goSection(page,'Competir','Clasificación Olympus')
   await page.getByText('Mi posición · 1.').waitFor()
-  await navigation.getByRole('button',{name:'Comparar',exact:true}).click()
+  await goSection(page,'Competir','Comparar rangos')
   await page.getByRole('heading',{name:'Comparación competitiva'}).waitFor()
   await page.locator('.olympus-chart svg').first().waitFor()
-  await navigation.getByRole('button',{name:'Títulos'}).click()
+  await goSection(page,'Competir','Títulos de Olympus')
   await page.getByRole('heading',{name:'Colección de títulos'}).waitFor()
   await page.getByRole('button',{name:'Equipar',exact:true}).click()
   await page.getByRole('button',{name:'Desequipar',exact:true}).waitFor()
-  await navigation.getByRole('button',{name:'Insignias'}).click()
+  await goSection(page,'Competir','Insignias de Olympus')
   const badges=page.locator('.olympus-title-card')
   await badges.last().waitFor()
   assert.equal(await badges.count(),34)
@@ -150,6 +152,7 @@ async function verifyOlympus(projectRef){
   assert.equal([...sprite.matchAll(/<symbol id="title-/g)].length,56)
   assert.equal(equips,1)
   assert.ok(boardRequests>=2)
+  await goSection(page,'Competir','Historial de ascensos')
   await page.reload()
   await page.getByRole('heading',{name:'Historial de ascensos'}).waitFor()
   assert.equal(await page.getByRole('dialog',{name:'Ascenso competitivo'}).count(),0)

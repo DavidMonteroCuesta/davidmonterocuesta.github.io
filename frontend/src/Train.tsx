@@ -2,18 +2,24 @@ import {RankTag} from './olympus/RankArt'
 import {markLabel} from './olympus/model'
 import {useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
-import {lazy,Suspense,useEffect,useRef,useState} from 'react'
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowDown,ArrowUp,CalendarDays,Check,ChevronDown,ClipboardList,Clock3,Copy,Dumbbell,History,Minus,Play,Plus,RefreshCcw,Star,Trash2,Trophy} from 'lucide-react'
 import {ApiError,Data,Empty,Field,fmtTime,Modal,modes,num,PageTitle,quantity,Row,Sport,useAction,useApp,uuid} from './core'
 import {loadOperation,WorkoutOperation,writeOperation} from './workoutQueue'
 import {PickExercise} from './Library'
 import {DecimalInput} from './beyond/decimal'
 import {applyProgression,programSchedule,programSnapshot} from './beyond/programModel'
+import {DropFields,SeriesRir,SeriesTypeFields} from './ascension/SeriesFields'
+import {acceptsRir,atFailure,copySeries,dropsOf,isDrop,patchSeries,summarizeSeries} from './ascension/series'
 const PlateCalculator=lazy(()=>import('./beyond/PlateCalculator'))
 
-const types=['Normal','Calentamiento','Aproximación','Al fallo','Drop set','Descendente','Duración','Personalizada']
-const emptySet=(target:Data={})=>({id:uuid(),weight:target.weight,reps:target.reps,rir:target.rir,rightWeight:target.rightWeight,rightReps:target.rightReps,duration:target.duration,distance:target.distance,rest:target.rest,done:false,type:'Normal',side:target.side||'Ambos'})
-const copyExercises=(previous:Data[])=>previous.map(e=>({...e,id:uuid(),sets:e.sets.map((s:Data)=>({...s,id:uuid(),done:false}))}))
+const emptySet=(target:Data={},mode='total',template=false)=>copySeries({
+  weight:target.weight,reps:target.reps,
+  rir:template||acceptsRir(mode,target.type)&&!atFailure(target)?target.rir:undefined,rightWeight:target.rightWeight,rightReps:target.rightReps,duration:target.duration,
+  distance:target.distance,rest:target.rest,side:target.side||'Ambos',
+  type:template?target.type:'Normal',toFailure:template?target.toFailure:undefined,drops:template?target.drops:undefined,
+},mode,uuid)
+const copyExercises=(previous:Data[])=>previous.map(e=>({...e,id:uuid(),sets:e.sets.map((set:Data)=>copySeries(set,e.exercise.mode,uuid))}))
 const snapshot=(ex:Data)=>{const copy={...ex};delete copy.image;return copy}
 export default function Train({id}: {id?:string}){
  const {store,exercises,prefs,user,go,authorize,save,stageWorkout,openWorkout,notify}=useApp()
@@ -40,11 +46,11 @@ export default function Train({id}: {id?:string}){
      const fromRoutine=(picked?.data.exercises||[]).flatMap((t:Data)=>{
        const exercise=exercises.find(e=>e.id===t.exerciseId&&!e.archived)
        const target=applyProgression(t,plan?.week)
-       return exercise?[{id:uuid(),exercise:snapshot(exercise),rest:target.rest,sets:Array.from({length:target.sets},()=>emptySet(target))}]:[]
+       return exercise?[{id:uuid(),exercise:snapshot(exercise),rest:target.rest,sets:Array.from({length:target.sets},()=>emptySet(target,exercise.mode,true))}]:[]
      })
      const favorite=(store.favorite||[]).flatMap((r:Row)=>{
        const exercise=exercises.find(e=>e.id===r.id&&!e.archived)
-       return exercise?[{id:uuid(),exercise:snapshot(exercise),rest:prefs.rest,sets:[emptySet()]}]:[]
+       return exercise?[{id:uuid(),exercise:snapshot(exercise),rest:prefs.rest,sets:[emptySet({},exercise.mode)]}]:[]
      })
      if(kind==='favorites'&&!favorite.length)throw new Error('Marca algún ejercicio como favorito en la biblioteca.')
      const lastWeight=(store.measurement||[]).filter((m:Row)=>m.data.values?.Peso!=null).sort((a:Row,b:Row)=>b.data.date.localeCompare(a.data.date))[0]?.data.values.Peso
@@ -176,7 +182,7 @@ function WorkoutEditor({initial}:{initial:Row}){
  function patchExercise(id:string,fn:(x:Data)=>Data){const data=draftRef.current;change({...data,exercises:data.exercises.map((x:Data)=>x.id===id?fn(x):x)})}
  function patchSet(ex:Data,id:string,patch:Data){
    const data=draftRef.current
-   const next:Data={...data,exercises:data.exercises.map((x:Data)=>x.id===ex.id?{...x,sets:x.sets.map((s:Data)=>s.id===id?{...s,...patch}:s)}:x)}
+   const next:Data={...data,exercises:data.exercises.map((x:Data)=>x.id===ex.id?{...x,sets:x.sets.map((s:Data)=>s.id===id?patchSeries(s,patch,x.exercise.mode):s)}:x)}
    if(patch.done&&!data.ended&&quick){
      const current=next.exercises.find(item=>item.id===ex.id)
      const index=current.sets.findIndex(item=>item.id===id)
@@ -209,16 +215,12 @@ function WorkoutEditor({initial}:{initial:Row}){
    if(await flush()){setSummary(false);notify('Entrenamiento guardado')}else if(!navigator.onLine){setSummary(false);notify('Sesión finalizada en este dispositivo. Pendiente de sincronizar.')}
  }
  const savedStats=store.analytics?.sessions.find((s:Data)=>s.id===initial.id)
- const previous=store.analytics?.sessions.filter((s:Data)=>s.id!==initial.id&&s.name===draft.name&&(!savedStats||s.date<=savedStats.date)).at(-1)
+ const effort=useMemo(()=>summarizeSeries(draft.exercises,prefs.formula),[draft.exercises,prefs.formula])
+ const previousId=draft.ended?store.analytics?.sessions.filter((s:Data)=>s.id!==initial.id&&s.name===draft.name&&(!savedStats||s.date<=savedStats.date)).at(-1)?.id:undefined
+ const previousExercises=previousId?(store.workout||[]).find((row:Row)=>row.id===previousId)?.data.exercises:undefined
+ const previousVolume=useMemo(()=>previousExercises?summarizeSeries(previousExercises,prefs.formula).volume:null,[previousExercises,prefs.formula])
  if(!ready)return <div className="loading">Recuperando entrenamiento…</div>
- const completed=draft.exercises.flatMap((entry:Data)=>entry.sets.filter((set:Data)=>set.done).map((set:Data)=>({set,exercise:entry.exercise})))
  const upcoming=draft.exercises.find((entry:Data)=>entry.sets.some((set:Data)=>!set.done))
- const liveVolume=completed.reduce((total:number,{set,exercise})=>{
-   if(['assisted','body','cardio','duration'].includes(exercise.mode)||['Calentamiento','Aproximación'].includes(set.type))return total
-   const weight=(set.weight||0)+(exercise.mode==='smith'&&exercise.smith==='discs'?exercise.barWeight||0:0)
-   const reps=set.reps||0
-   return total+(exercise.mode==='dumbbell'?2:1)*weight*reps+(exercise.mode==='unilateral'&&set.side==='Ambos'?(set.rightWeight??weight)*(set.rightReps??reps):0)
- },0)
  const resetRest=(value:number,paused=false)=>{
    const next=Math.max(0,Math.min(3600,value))
    change({...draftRef.current,restPaused:paused&&next?next:null,restUntil:!paused&&next?new Date(Date.now()+next*1000).toISOString():null})
@@ -231,7 +233,7 @@ function WorkoutEditor({initial}:{initial:Row}){
  const records=store.analytics?.records.filter((r:Data)=>r.workout===initial.id)||[]
  return <>
   <PageTitle title={draft.ended?'Detalle del entrenamiento':'Entrenamiento en curso'} description={draft.ended?'Consulta y edita el registro de tu sesión.':'Tus cambios se guardan automáticamente.'} action={<button className="button secondary" onClick={()=>go('calendario')}><CalendarDays size={16}/> Historial</button>}/>
-  <div className="panel page-panel workout-top"><input aria-label="Nombre del entrenamiento" maxLength={160} value={draft.name} onChange={e=>change({...draft,name:e.target.value})}/><span className="timer"><Clock3 size={16}/> {fmtTime(seconds)}</span><span className="badge" role="status">{status}</span><span className="chip">{completed.length} series · {num(liveVolume,1)} kg</span>{status!=='Guardado'&&<button className="icon-button" disabled={conflict} aria-label="Reintentar guardado" onClick={()=>void flush()}><RefreshCcw size={15}/></button>}{!draft.ended&&<button className="button primary" disabled={conflict} onClick={()=>{setFinishData({notes:draft.notes||'',rating:draft.rating});setSummary(true)}}><Check size={16}/> Finalizar</button>}</div>
+  <div className="panel page-panel workout-top"><input aria-label="Nombre del entrenamiento" maxLength={160} value={draft.name} onChange={e=>change({...draft,name:e.target.value})}/><span className="timer"><Clock3 size={16}/> {fmtTime(seconds)}</span><span className="badge" role="status">{status}</span><span className="chip">{effort.effective}/{effort.completed} series efectivas{effort.volume!=null?' · '+num(effort.volume,1)+' kg totales':''}</span>{status!=='Guardado'&&<button className="icon-button" disabled={conflict} aria-label="Reintentar guardado" onClick={()=>void flush()}><RefreshCcw size={15}/></button>}{!draft.ended&&<button className="button primary" disabled={conflict} onClick={()=>{setFinishData({notes:draft.notes||'',rating:draft.rating});setSummary(true)}}><Check size={16}/> Finalizar</button>}</div>
   <div className="actions beyond-workout-navigation">
    <button className="button secondary" aria-pressed={!quick} onClick={()=>switchMode(false)}>Modo clásico</button>
    <button className="button secondary" aria-pressed={quick} onClick={()=>switchMode(true)}>Modo rápido</button>
@@ -240,7 +242,7 @@ function WorkoutEditor({initial}:{initial:Row}){
    {undo&&<button className="button secondary" onClick={undoDelete}>Deshacer eliminación de serie</button>}
    {!draft.ended&&!remaining&&<button className="button secondary" onClick={()=>resetRest(upcoming?.rest??prefs.rest)}>Iniciar descanso</button>}
   </div>
-  {quick&&draft.exercises.length>0&&<progress className="beyond-wide-progress" aria-label="Series completadas" max={draft.exercises.reduce((total,x)=>total+x.sets.length,0)||1} value={completed.length}/>}
+  {quick&&draft.exercises.length>0&&<progress className="beyond-wide-progress" aria-label="Series completadas" max={draft.exercises.reduce((total,x)=>total+x.sets.length,0)||1} value={effort.completed}/>}
   {conflict&&<div className="page-panel error" role="alert">Hay cambios de otro dispositivo. Tu borrador sigue en este navegador. <button className="button secondary" onClick={()=>{const payload=JSON.stringify(draft,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='forge-borrador.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}}>Descargar borrador</button> <button className="button secondary" onClick={()=>run(async()=>{await persist(null);location.reload()})}>Cargar versión del servidor</button></div>}
   {remaining>0&&!draft.ended&&<div className="panel rest-dock">
    <div className="rest-ring"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="18" stroke="var(--line)"/><circle cx="21" cy="21" r="18" stroke="var(--lime)" pathLength="100" strokeDasharray={Math.min(100,100*remaining/(draft.restLength||prefs.rest||remaining))+' 100'} transform="rotate(-90 21 21)"/></svg><Clock3 size={15}/></div>
@@ -251,7 +253,22 @@ function WorkoutEditor({initial}:{initial:Row}){
     {[-30,-15,15,30].map(delta=><button className="button secondary" key={delta} onClick={()=>changeRest(delta)}>{delta>0?'+':''}{delta} s</button>)}
     <button className="button primary" onClick={()=>resetRest(0)}>Saltar descanso</button></div>
   </div>}
-  {draft.ended&&<section className="panel page-panel"><h2>Resumen de la sesión</h2><div className="actions"><span className="chip">{draft.exercises.length} ejercicios</span><span className="chip">{savedStats?.sets??draft.exercises.flatMap((e:Data)=>e.sets).filter((s:Data)=>s.done).length} series</span>{savedStats&&<><span className="chip">{savedStats.reps} repeticiones</span><span className="chip">{num(savedStats.volume,1)} kg de carga externa</span>{Object.keys(savedStats.muscles).map(g=><span className="chip" key={g}>{g}</span>)}{previous&&<span className="chip">{num(savedStats.volume-previous.volume,1)} kg frente a la sesión anterior</span>}</>}{records.length>0&&<span className="chip"><Trophy size={13}/> {records.length} récords</span>}</div><div className="form"><Field label="Notas generales"><textarea value={draft.notes||''} onChange={e=>change({...draft,notes:e.target.value})}/></Field><Field label="Valoración personal"><CustomSelect value={draft.rating||''} onValueChange={next=>change({...draft,rating:quantity(next)})} options={[{value:"",label:"Sin valoración"}, ...selectOptions([1,2,3,4,5])]}/></Field></div></section>}
+  {draft.ended&&<section className="panel page-panel"><h2>Resumen de la sesión</h2>
+   <div className="actions asc-session-stats">
+    <span className="chip">{draft.exercises.length} ejercicios</span><span className="chip">{effort.completed} series completadas</span>
+    <span className="chip">{effort.effective} efectivas</span>{effort.warmup>0&&<span className="chip">{effort.warmup} de calentamiento</span>}
+    {effort.approach>0&&<span className="chip">{effort.approach} de aproximación</span>}
+    {effort.failure>0&&<span className="chip">{effort.failure} al fallo</span>}{effort.drop>0&&<span className="chip">{effort.drop} drop sets</span>}
+    {effort.reps!=null&&<span className="chip">{effort.reps} repeticiones</span>}
+    {effort.volume!=null&&<span className="chip">{num(effort.volume,1)} kg de volumen total</span>}
+    {effort.effectiveVolume!=null&&<span className="chip">{num(effort.effectiveVolume,1)} kg de volumen efectivo</span>}
+    {effort.volume!=null&&previousVolume!=null&&<span className="chip">{num(effort.volume-previousVolume,1)} kg de volumen frente a la sesión anterior</span>}
+    {savedStats&&Object.keys(savedStats.muscles).map(group=><span className="chip" key={group}>{group}</span>)}
+    {records.length>0&&<span className="chip"><Trophy size={13}/> {records.length} récords</span>}
+   </div>
+   <div className="form"><Field label="Notas generales"><textarea value={draft.notes||''} onChange={e=>change({...draft,notes:e.target.value})}/></Field>
+    <Field label="Valoración personal"><CustomSelect value={draft.rating||''} onValueChange={next=>change({...draft,rating:quantity(next)})} options={[{value:'',label:'Sin valoración'},...selectOptions([1,2,3,4,5])]}/></Field>
+   </div></section>}
   {!draft.exercises.length&&<div className="panel page-panel"><Empty title="Añade tu primer ejercicio">Puedes añadir, sustituir y ordenar ejercicios durante la sesión.</Empty></div>}
   {draft.exercises.map((entry:Data,index:number)=>{
     if(quick&&index!==focusIndex)return null
@@ -269,29 +286,32 @@ function WorkoutEditor({initial}:{initial:Row}){
      <div className="card-header"><div className="tile-title"><Sport exercise={ex}/><div><h3>{ex.name}</h3><small>{ex.group} · {modes[ex.mode]}{best?' · Récord '+num(best.value,1)+' kg':''}</small>
        <WorkoutRank ranked={ranked} exercise={ex}/></div></div><div className="actions"><button className="icon-button" aria-expanded={!folded.includes(entry.id)} aria-label={(folded.includes(entry.id)?'Desplegar ':'Plegar ')+ex.name} onClick={()=>setFolded(previous=>previous.includes(entry.id)?previous.filter(id=>id!==entry.id):[...previous,entry.id])}><ChevronDown size={16}/></button><button className="icon-button" aria-label="Subir ejercicio" disabled={!index} onClick={()=>move(index,-1)}><ArrowUp size={15}/></button><button className="icon-button" aria-label="Bajar ejercicio" disabled={index===draft.exercises.length-1} onClick={()=>move(index,1)}><ArrowDown size={15}/></button></div></div>
      {!folded.includes(entry.id)&&<>
-     <div className={'set-grid set-head '+(quick?'beyond-quick-set':'')}><span>Serie</span><span>Anterior</span><span>{fields[primary]}</span><span>{secondary?fields[secondary]:''}</span><span className="quick-rir">RIR</span><span>Hecha</span><span/></div>
+     <div className={'set-grid set-head '+(quick?'beyond-quick-set':'')}><span>Serie</span><span>Anterior</span><span>{fields[primary]}</span><span>{secondary?fields[secondary]:''}</span><span className="quick-rir">{acceptsRir(ex.mode)&&entry.sets.some(set=>acceptsRir(ex.mode,set.type))?"RIR":""}</span><span>Hecha</span><span/></div>
      {entry.sets.map((s:Data,i:number)=>{
        const prev=previous?.sets.filter((v:Data)=>v.done)[i]
        const timerFields=ex.mode==='cardio'?{speed:'Velocidad (km/h)',resistance:'Resistencia',incline:'Inclinación (%)'}:{}
        const numeric=(key:string,label:string)=> <DecimalInput min={key==='incline'?-100:0} max={{rpe:10,rest:3600,rir:100,reps:100000,rightReps:100000}[key]??1000000}
         integer={['reps','rightReps','rir','rest'].includes(key)} label={label+' serie '+(i+1)} value={s[key]} onValue={value=>patchSet(entry,s.id,{[key]:value})}/>
-       return <div key={s.id}><div className={'set-grid '+(quick?'beyond-quick-set':'')}><span>{i+1}</span><span className="muted">{prev?(duration?(prev.duration??0)+' s':weight?(prev.weight??0)+' × '+(prev.reps??0):prev.reps+' reps'):'—'}</span>{numeric(primary,fields[primary])}{secondary?numeric(secondary,fields[secondary]):<span/>}<span className="quick-rir">{numeric('rir','RIR')}</span><button className={'icon-button '+(s.done?'completed':'')} aria-label={(s.done?'Desmarcar':'Completar')+' serie '+(i+1)} aria-pressed={s.done} onClick={()=>patchSet(entry,s.id,{done:!s.done})}><Check size={19}/></button><button className="icon-button danger" aria-label={'Quitar serie '+(i+1)} onClick={()=>{setUndo({exercise:entry.id,set:s,index:i});patchExercise(entry.id,x=>({...x,sets:x.sets.filter((v:Data)=>v.id!==s.id)}))}}><Trash2 size={14}/></button></div>
-       <details className="inline-details"><summary>Opciones de la serie {i+1}</summary><div className="form-grid"><Field label="Tipo"><CustomSelect value={s.type||'Normal'} onValueChange={next=>patchSet(entry,s.id,{type:next})} options={selectOptions(types)}/></Field><Field label="RIR">{numeric('rir','RIR avanzado')}</Field><Field label="RPE">{numeric('rpe','RPE')}</Field><Field label="Descanso (s)">{numeric('rest','Descanso')}</Field>{ex.mode==='unilateral'&&<><Field label="Lado"><CustomSelect value={s.side||'Ambos'} onValueChange={next=>patchSet(entry,s.id,{side:next})} options={[{value:"Ambos",label:"Ambos"}, {value:"Izquierdo",label:"Izquierdo"}, {value:"Derecho",label:"Derecho"}]}/></Field>{(s.side||'Ambos')==='Ambos'&&<><Field label="Peso derecho (kg)">{numeric('rightWeight','Peso derecho')}</Field><Field label="Reps derechas">{numeric('rightReps','Reps derechas')}</Field></>}</>}{Object.entries(timerFields).map(([k,v])=><Field key={k} label={v}>{numeric(k,v)}</Field>)}<Field label="Notas"><textarea value={s.note||''} onChange={e=>patchSet(entry,s.id,{note:e.target.value})}/></Field></div>{weight&&<div className="actions"><button className="button secondary" onClick={()=>patchSet(entry,s.id,{weight:Math.max(0,(s.weight||0)-2.5)})}><Minus size={13}/> 2,5 kg</button><button className="button secondary" onClick={()=>patchSet(entry,s.id,{weight:(s.weight||0)+2.5})}><Plus size={13}/> 2,5 kg</button></div>}
+       return <div key={s.id}><div className={'set-grid '+(quick?'beyond-quick-set':'')}><span>{i+1}</span><span className="muted">{prev?(duration?(prev.duration??0)+' s':weight?(prev.weight??0)+' × '+(prev.reps??0):prev.reps+' reps'):'—'}</span>{numeric(primary,fields[primary])}{secondary?numeric(secondary,fields[secondary]):<span/>}<span className="quick-rir"><SeriesRir value={s} mode={ex.mode} label={'RIR serie '+(i+1)} onChange={patch=>patchSet(entry,s.id,patch)}/></span><button className={'icon-button '+(s.done?'completed':'')} aria-label={(s.done?'Desmarcar':'Completar')+' serie '+(i+1)} aria-pressed={s.done} onClick={()=>patchSet(entry,s.id,{done:!s.done})}><Check size={19}/></button><button className="icon-button danger" aria-label={'Quitar serie '+(i+1)} onClick={()=>{setUndo({exercise:entry.id,set:s,index:i});patchExercise(entry.id,x=>({...x,sets:x.sets.filter((v:Data)=>v.id!==s.id)}))}}><Trash2 size={14}/></button></div>
+       <details className="inline-details"><summary>Opciones de la serie {i+1}{isDrop(s.type)?' · '+dropsOf(s).length+' descensos':s.type&&s.type!=='Normal'?' · '+s.type:''}</summary>
+       <div className="form-grid"><SeriesTypeFields value={s} mode={ex.mode} rirLabel={'RIR avanzado serie '+(i+1)} onChange={patch=>patchSet(entry,s.id,patch)}/><Field label="RPE">{numeric('rpe','RPE')}</Field><Field label="Descanso (s)">{numeric('rest','Descanso')}</Field>{ex.mode==='unilateral'&&<><Field label="Lado"><CustomSelect value={s.side||'Ambos'} onValueChange={next=>patchSet(entry,s.id,{side:next})} options={[{value:"Ambos",label:"Ambos"}, {value:"Izquierdo",label:"Izquierdo"}, {value:"Derecho",label:"Derecho"}]}/></Field>{(s.side||'Ambos')==='Ambos'&&<><Field label="Peso derecho (kg)">{numeric('rightWeight','Peso derecho')}</Field><Field label="Reps derechas">{numeric('rightReps','Reps derechas')}</Field></>}</>}{Object.entries(timerFields).map(([k,v])=><Field key={k} label={v}>{numeric(k,v)}</Field>)}<Field label="Notas"><textarea value={s.note||''} onChange={e=>patchSet(entry,s.id,{note:e.target.value})}/></Field></div>
+       <DropFields value={s} mode={ex.mode} index={i+1} onChange={patch=>patchSet(entry,s.id,patch)}/>
+       {weight&&<div className="actions"><button className="button secondary" onClick={()=>patchSet(entry,s.id,{weight:Math.max(0,(s.weight||0)-2.5)})}><Minus size={13}/> 2,5 kg</button><button className="button secondary" onClick={()=>patchSet(entry,s.id,{weight:(s.weight||0)+2.5})}><Plus size={13}/> 2,5 kg</button></div>}
        <div className="actions">
        <button className="button secondary" disabled={!i&&!prev} onClick={()=>{const source=entry.sets[i-1]||prev;patchSet(entry,s.id,{weight:source.weight,reps:source.reps,rightWeight:source.rightWeight,rightReps:source.rightReps,duration:source.duration,distance:source.distance})}}>Copiar valores anteriores</button>
        {!duration&&[-1,1].map(delta=><button className="button secondary" key={delta} onClick={()=>patchSet(entry,s.id,{reps:Math.max(0,(s.reps||0)+delta)})}>{delta>0?'+1':'−1'} rep</button>)}
        {prev?.note&&<span className="muted">Nota anterior · {prev.note}</span>}
        </div>
-       <button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:[...x.sets,{...s,id:uuid(),done:false}]}))}><Copy size={15}/> Duplicar serie</button></details></div>
+       <button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:[...x.sets,copySeries(s,ex.mode,uuid)]}))}><Copy size={15}/> Duplicar serie</button></details></div>
      })}
-     <div className="actions">{ex.mode==='total'&&ex.equipment==='Barra'&&<button className="button secondary" onClick={()=>setPlates(entry.sets.at(-1)?.weight??60)}>Calcular discos</button>}<button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:[...x.sets,emptySet(x.sets.at(-1)||previous?.sets[0])]}))}><Plus size={16}/> Añadir serie</button>{previous&&<button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:copyExercises([previous])[0].sets}))}><Copy size={15}/> Copiar anterior</button>}<button className="text-button" onClick={async()=>{if(await flush())go('progreso/'+ex.id)}}>Historial</button></div>
+     <div className="actions">{ex.mode==='total'&&ex.equipment==='Barra'&&<button className="button secondary" onClick={()=>setPlates(entry.sets.at(-1)?.weight??60)}>Calcular discos</button>}<button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:[...x.sets,emptySet(x.sets.at(-1)||previous?.sets[0],ex.mode)]}))}><Plus size={16}/> Añadir serie</button>{previous&&<button className="button secondary" onClick={()=>patchExercise(entry.id,x=>({...x,sets:copyExercises([previous])[0].sets}))}><Copy size={15}/> Copiar anterior</button>}<button className="text-button" onClick={async()=>{if(await flush())go('progreso/'+ex.id)}}>Historial</button></div>
      <details className="inline-details"><summary>Opciones del ejercicio</summary><div className="form-grid"><Field label="Descanso predeterminado (s)"><input type="number" min="0" value={entry.rest??prefs.rest} onChange={e=>patchExercise(entry.id,x=>({...x,rest:quantity(e.target.value)}))}/></Field><Field label="Grupo / superserie"><input value={entry.superset||''} onChange={e=>patchExercise(entry.id,x=>({...x,superset:e.target.value}))}/></Field></div><div className="actions" style={{marginTop:9}}><button className="button secondary" onClick={()=>setPicker(entry.id)}>Sustituir</button><button className="button secondary danger" onClick={()=>change({...draft,exercises:draft.exercises.filter((x:Data)=>x.id!==entry.id)})}>Quitar ejercicio</button></div></details>
     </>}
     </section>
   })}
   <div className="actions"><button className="button primary" onClick={()=>setPicker('add')}><Plus size={16}/> Añadir ejercicio</button>{draft.ended&&<button className="button secondary" onClick={async()=>{if(await flush())go('entrenar?duplicar='+initial.id)}}><Copy size={15}/> Duplicar sesión</button>}<button className="button secondary danger" onClick={()=>setConfirm(true)}><Trash2 size={15}/> Eliminar sesión</button></div>
   {plates!=null&&<Suspense fallback={null}><PlateCalculator initial={plates} onClose={()=>setPlates(undefined)}/></Suspense>}
-  {picker&&<PickExercise onClose={()=>setPicker(null)} onPick={ex=>{const next={id:uuid(),exercise:snapshot(ex),rest:prefs.rest,sets:[emptySet()]};change({...draft,exercises:picker==='add'?[...draft.exercises,next]:draft.exercises.map((x:Data)=>x.id===picker?next:x)});if(quick&&picker==='add')setFocus(draft.exercises.length);setPicker(null)}}/>}
+  {picker&&<PickExercise onClose={()=>setPicker(null)} onPick={ex=>{const next={id:uuid(),exercise:snapshot(ex),rest:prefs.rest,sets:[emptySet({},ex.mode)]};change({...draft,exercises:picker==='add'?[...draft.exercises,next]:draft.exercises.map((x:Data)=>x.id===picker?next:x)});if(quick&&picker==='add')setFocus(draft.exercises.length);setPicker(null)}}/>}
   {summary&&<Modal title="Finalizar entrenamiento" onClose={()=>setSummary(false)}><p className="muted">{fmtTime(seconds)} · {draft.exercises.length} ejercicios · {draft.exercises.flatMap((x:Data)=>x.sets).filter((s:Data)=>s.done).length} series completadas</p><Field label="Notas generales"><textarea value={finishData.notes||''} onChange={e=>setFinishData({...finishData,notes:e.target.value})}/></Field><Field label="Valoración opcional"><CustomSelect value={finishData.rating||''} onValueChange={next=>setFinishData({...finishData,rating:quantity(next)})} options={[{value:"",label:"Sin valoración"}, ...selectOptions([1,2,3,4,5])]}/></Field><button className="button primary" disabled={busy||conflict} onClick={()=>run(finalize)}><Check size={16}/> Guardar y finalizar</button></Modal>}
   {confirm&&<Modal title="Eliminar entrenamiento" onClose={()=>setConfirm(false)}><p>Se eliminarán sus ejercicios y series y se recalcularán tus estadísticas.</p><button className="button secondary danger" disabled={busy} onClick={()=>run(async()=>{if(flight.current)await flight.current;if(rev.current>0)await remove('workout',{...initial,revision:rev.current});await persist(null);await reload().catch(()=>{});go('calendario');notify('Entrenamiento eliminado')})}>Eliminar definitivamente</button></Modal>}
  </>

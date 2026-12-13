@@ -1,4 +1,4 @@
-import React,{lazy,Suspense,useCallback,useEffect,useState} from 'react'
+import React,{lazy,Suspense,useCallback,useEffect,useMemo,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,Bell,CalendarDays,ChartNoAxesCombined,ChevronDown,ChevronRight,ClipboardList,Dumbbell,Flame,House,LogIn,Menu,PanelLeftClose,PanelLeftOpen,Plus,Settings,Target,Trophy,UserRound,WifiOff,X,Zap} from 'lucide-react'
 import {api,ApiError,AppContext,Data,defaults,Field,Modal,Row,Store,uuid} from './core'
@@ -9,12 +9,16 @@ import './forge2.css'
 import './beyond/beyond.css'
 import ActiveDock from './beyond/ActiveDock'
 import {pendingNewWorkouts,writeOperation} from './workoutQueue'
+import SectionSelector from './ascension/SectionSelector'
+import {competitionLinks,competitionView,rankPath,rankView,type SectionLink} from './ascension/sections'
+import './ascension/ascension.css'
 
 const Dashboard=lazy(()=>import('./Dashboard'))
 const Library=lazy(()=>import('./Library'))
 const Train=lazy(()=>import('./Train'))
 const Routines=lazy(()=>import('./Routines'))
 const Progress=lazy(()=>import('./Progress'))
+const MuscleEvolution=lazy(()=>import('./ascension/MuscleEvolution'))
 const Personal=lazy(()=>import('./Personal'))
 const Community=lazy(()=>import('./Community'))
 const Celebration=lazy(()=>import('./olympus/Celebration'))
@@ -32,10 +36,10 @@ const navigation=[
  ['Progreso','progreso',ChartNoAxesCombined],['Competir','ranking',Trophy],['Perfil','perfil',UserRound],['Calendario','calendario',CalendarDays],['Evolución física','evolucion',Flame],['Récords','records',Trophy],['Objetivos','objetivos',Target],['Configuración','configuracion',Settings],
  ['Programas','programas',ClipboardList],['Calculadora','discos',Plus],
  ['Recuperación','recuperacion',Flame],['Duelos','duelos',Trophy],['Misiones','misiones',Target],
- ['Planes compartidos','compartidos',ClipboardList],
+ ['Planes compartidos','compartidos',ClipboardList],['Evolución muscular','evolucion-muscular',Activity],
 ] as const
 const mobileSections=[navigation[0],navigation[4],navigation[1],navigation[5],navigation[6]]
-const progressPages=['progreso','calendario','evolucion','records',...(cloudEnabled?['recuperacion']:[])]
+const progressPages=['progreso','evolucion-muscular','calendario','evolucion','records',...(cloudEnabled?['recuperacion']:[])]
 const trainingPages=['entrenar','rutinas',...(cloudEnabled?['programas','compartidos']:[]),'ejercicios','discos']
 const profilePages=['perfil','objetivos','configuracion']
 const competitivePages=['ranking',...(cloudEnabled?['duelos','misiones']:[])]
@@ -88,8 +92,11 @@ function App(){
  const prefRow=store.settings?.find((r:Row)=>r.id==='preferences')
  const prefs={...defaults,...prefRow?.data}
  const name=prefs.appName||'FORGE'
- const changed=new Map((store.exercise||[]).map((row:Row)=>[row.id,{...row.data,id:row.id}]))
- const exercises=[...catalog.map(ex=>changed.get(ex.id)||ex),...(store.exercise||[]).filter((row:Row)=>!row.id.startsWith('ex-')).map((row:Row)=>({...row.data,id:row.id}))] as Data[]
+ const exercises=useMemo(()=>{
+   const custom=(store.exercise||[]).map((row:Row)=>({...row.data,id:row.id}))
+   const changed=new Map(custom.map(exercise=>[exercise.id,exercise]))
+   return [...catalog.map(exercise=>changed.get(exercise.id)||exercise),...custom.filter(exercise=>!exercise.id.startsWith('ex-'))] as Data[]
+ },[catalog,store.exercise])
  const go=(page:string)=>{history.pushState({},'','/'+page);setRoute(current());setMenu(false);window.scrollTo(0,0)}
  const notify=useCallback((message:string)=>setToast(message),[])
  const reload=useCallback(async(owner?:string|number)=>{
@@ -185,12 +192,21 @@ function App(){
    if(rankStatus){const timer=window.setInterval(retry,30_000);return()=>window.clearInterval(timer)}
    retry()
  },[account.userId,online,Boolean(rankStatus)])
- const tabs=section==='progreso'?progressPages:section==='entrenar'&&!id?trainingPages:section==='perfil'&&user?profilePages:section==='ranking'&&cloudEnabled&&user?competitivePages:[]
+ const tabs=section==='progreso'?progressPages:section==='entrenar'?trainingPages:section==='perfil'&&user?profilePages:[]
+ const links:SectionLink[]=section==='ranking'&&user?competitionLinks(cloudEnabled):tabs.map(path=>{
+   const [label,,icon]=navigation.find(([,value])=>value===path)
+   return {path,label,icon}
+ })
+ if(section==='perfil'&&cloudEnabled&&user)links.splice(1,0,{path:'perfil/titulos',label:'Mis títulos',icon:Trophy})
+ const rankingSection=competitionView(id,cloudEnabled)
+ const activeSection=page==='ranking'?(rankingSection==='rangos'?rankPath(rankView(location.search)):'ranking/'+rankingSection):
+   page==='perfil'&&id==='titulos'?'perfil/titulos':page
+ const sectionTitle=navigation.find(([,value])=>value===section)?.[0]||title
  const additions:Record<string,React.ReactNode>={
    programas:<Programs/>,recuperacion:<Recovery/>,discos:<PlateCalculator/>,duelos:<Duels id={id}/>,
    misiones:<Missions/>,compartidos:<Sharing/>,
  }
- const view=cloudEnabled&&additions[page]?additions[page]:
+ const view=page==='evolucion-muscular'?<MuscleEvolution/>:cloudEnabled&&additions[page]?additions[page]:
   communityPages.includes(page)?<Community page={page} id={id}/>:page==='ejercicios'?<Library/>:page==='entrenar'?<Train id={id}/>:
   page==='rutinas'?<Routines/>:page==='progreso'||page==='records'?<Progress page={page} id={id}/>:
   ['calendario','evolucion','objetivos'].includes(page)?<Personal page={page}/>:page==='configuracion'?<SettingsPage/>:
@@ -215,8 +231,10 @@ function App(){
       <header className="topbar">
        <div className="breadcrumb">
         <button className="icon-button desktop-collapse" aria-label={collapsed?'Expandir navegación':'Contraer navegación'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>
-        <a className="mobile-brand" href="/" onClick={e=>{e.preventDefault();go('')}}><Zap size={18} fill="currentColor"/>{name}</a>
-        <span className="breadcrumb-brand">Mi espacio</span><ChevronRight size={13}/><strong>{page==='notificaciones'?'Notificaciones':title}</strong>
+        <a className="mobile-brand" href="/" onClick={e=>{e.preventDefault();go('')}}><Zap size={18} fill="currentColor"/><span>{name}</span></a>
+        <span className="breadcrumb-brand">Mi espacio</span><ChevronRight size={13}/>
+        {links.length>0?<SectionSelector section={sectionTitle} active={activeSection} links={links} onNavigate={go}/>:
+         <strong>{page==='notificaciones'?'Notificaciones':title}</strong>}
        </div>
        <div className="top-actions">
         <span className="top-date"><CalendarDays size={15}/>{today}</span>
@@ -226,9 +244,8 @@ function App(){
       </header>
       <main className="content">
        {rankStatus&&<div className="beyond-rank-status" role="status">{rankStatus}</div>}
-       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-3')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0.1</button>}
-       {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 3.0.1</button>}
-       {tabs.length>0&&<nav className="section-tabs" aria-label="Secciones">{tabs.map(key=>{const item=navigation.find(([,value])=>value===key);return <a key={key} className={key===page?'active':''} href={'/'+key} onClick={e=>{e.preventDefault();go(key)}}>{item?.[0]}</a>})}</nav>}
+       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-4')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 4.0</button>}
+       {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 4.0</button>}
        <Suspense fallback={<div className="loading">Cargando…</div>}>{view}</Suspense>
       </main>
     </div>
@@ -236,10 +253,10 @@ function App(){
     <nav className="mobile-nav" aria-label="Principal">{mobileSections.map(([label,key,Icon])=><Nav key={key} {...{label,section:key,Icon,page:section,go}}/>)}</nav>
   </div>
   {cloudEnabled&&user&&account.userId&&<Suspense fallback={null}><Celebration key={account.userId} recording={page==='entrenar'&&Boolean(id&&active?.id===id)}/></Suspense>}
-  {news&&<Modal title="FORGE 3.0.1 — Beyond Olympus" onClose={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>
-    <ul className="beyond-news-list"><li>Competir abre directamente los rangos de Road to Olympus.</li>
-     <li>El perfil recupera su presentación original.</li><li>La mancuerna de Entrenar vuelve a verse en la navegación móvil.</li></ul>
-    <button className="button primary" onClick={()=>{localStorage.setItem('forge-news-3','1');setNews(false)}}>Entendido</button>
+  {news&&<Modal title="FORGE 4.0 — ASCENSION" onClose={()=>{localStorage.setItem('forge-news-4','1');setNews(false)}}>
+    <ul className="beyond-news-list"><li>Tipos de serie, RIR y descensos de carga.</li>
+     <li>Gráficas de evolución muscular.</li><li>Selector compacto para navegar por secciones.</li></ul>
+    <button className="button primary" onClick={()=>{localStorage.setItem('forge-news-4','1');setNews(false)}}>Entendido</button>
   </Modal>}
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
   {toast&&<div className="toast" role="status">{toast}<button className="icon-button" aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={16}/></button></div>}

@@ -1,4 +1,5 @@
 import {shift,type Data,type Row} from '../core'
+import {dropsOf,isDrop} from '../ascension/series'
 export type ProgramSlot={id:string;day:number;routine:string|null;date?:string}
 export type ProgramWeek={slots:ProgramSlot[];kg?:number;scale?:number;sets?:number;reps?:number;rest?:number;deload?:boolean}
 export type ScheduledSlot=ProgramSlot&{date:string;original:string;program:Row;week:ProgramWeek;index:number;session?:Row}
@@ -13,8 +14,11 @@ export function programSchedule(programs:Row[],workouts:Row[]=[]):ScheduledSlot[
 export function applyProgression(entry:Data,week?:ProgramWeek):Data{
   if(!week)return entry
   const factor=(week.scale??100)/100
-  return {...entry,sets:week.sets??entry.sets,reps:week.reps??entry.reps,rest:week.rest??entry.rest,
-    weight:entry.weight==null?undefined:Math.max(0,Math.round((entry.weight*factor+(week.kg??0))*100)/100)}
+  const weight=(kg?:number)=>kg==null?undefined:Math.max(0,Math.round((kg*factor+(week.kg??0))*100)/100)
+  const next:Data={...entry,sets:week.sets??entry.sets,reps:week.reps??entry.reps,rest:week.rest??entry.rest,weight:weight(entry.weight)}
+  if(isDrop(entry.type)&&Array.isArray(entry.drops))next.drops=dropsOf(entry).map(stage=>({...stage,weight:weight(stage.weight),
+    rightWeight:weight(stage.rightWeight)}))
+  return next
 }
 export function programLink(item:ScheduledSlot){
   return 'entrenar?'+new URLSearchParams({rutina:item.routine,programa:item.program.id,dia:item.id})

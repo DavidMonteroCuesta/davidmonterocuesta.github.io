@@ -1,7 +1,5 @@
 .olympus-page{display:grid;gap:14px;min-width:0}
-.olympus-tabs{display:flex;flex-wrap:wrap;gap:6px}
-.olympus-tabs .button,.olympus-controls .forge-select-trigger{min-height:44px}
-.olympus-tabs [aria-pressed=true]{color:var(--ink);background:var(--lime);border-color:var(--lime)}
+.olympus-controls .forge-select-trigger{min-height:44px}
 .olympus-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:9px;min-width:0}
 .olympus-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(100px,.7fr);isolation:isolate;align-items:center;overflow:hidden;padding:clamp(16px,4vw,36px);border:1px solid var(--line);border-radius:16px;background:var(--panel)}
 .olympus-hero::before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(120deg,transparent 0 23px,color-mix(in srgb,var(--lime) 9%,transparent) 23px 24px,transparent 24px 48px);mask-image:linear-gradient(to left,#000,transparent 80%)}

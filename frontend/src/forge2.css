@@ -5,9 +5,9 @@
 .forge-shell .top-actions{gap:10px}.forge-shell .breadcrumb{gap:8px}.forge-shell .content{padding-top:22px}
 .forge-shell .avatar{border:1px solid var(--line);font-size:13px;width:36px;height:36px;flex-shrink:0;overflow:hidden}.forge-shell .avatar img,.identity-avatar img{width:100%;height:100%;object-fit:cover}
 .mobile-brand{display:none}.desktop-collapse{margin-right:5px}
-.section-tabs,.segment-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
-.section-tabs a,.segment-tabs button{font-weight:650;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:var(--panel);color:var(--muted)}
-.section-tabs .active,.segment-tabs button[aria-pressed=true]{color:var(--ink);background:var(--lime);border-color:var(--lime)}
+.segment-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.segment-tabs button{font-weight:650;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:var(--panel);color:var(--muted)}
+.segment-tabs button[aria-pressed=true]{color:var(--ink);background:var(--lime);border-color:var(--lime)}
 .forge-shell .side-nav .nav-link{height:39px}.forge-shell .wordmark{padding-bottom:20px}.forge-shell .top-date{margin-right:8px}
 .forge-shell.is-collapsed .sidebar{width:72px;padding:0 10px}.forge-shell.is-collapsed .workspace{margin-left:72px}
 .forge-shell.is-collapsed .side-nav p,.forge-shell.is-collapsed .nav-link span,.forge-shell.is-collapsed .wordmark span:nth-child(2),.forge-shell.is-collapsed .connection,.forge-shell.is-collapsed .account span:nth-child(2),.forge-shell.is-collapsed .account>svg{display:none}
