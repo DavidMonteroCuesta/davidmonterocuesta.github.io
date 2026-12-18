@@ -10,6 +10,7 @@ import './polish/muscle-colors.css'
 import './polish/muscle-shape.css'
 import './polish/muscle-volume.css'
 import {useState} from 'react'
+import MuscleFocus from './MuscleFocus'
 import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
 import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Data,Empty,fallback,dateLabel,localDate,num,PageTitle,shift,Sport,useApp,fold} from './core'
@@ -157,7 +158,7 @@ export default function Progress({page,id}:{page:string,id?:string}){
     <article className="panel summary-hero"><span className="summary-icon" aria-hidden="true"><Dumbbell size={22}/></span><div><span className="muted">Entrenamientos</span><b className="stat-number">{sessions.length}</b></div><div className="summary-side"><span className="muted">Duración media</span><b>{sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}</b></div></article>
     <div className="summary-grid">{([['Volumen externo',num(weight(sum('volume')),1)+' '+weightUnit,Weight],['Series efectivas',sum('sets'),Layers],['Repeticiones',sum('reps'),Repeat]] as [string,string|number,any][]).map(([k,v,Icon])=><article className="panel summary-card" key={k}><header><Icon size={15} aria-hidden="true"/>{k}</header><b className="stat-number">{v}</b></article>)}</div>
    </section>
-   <section className="panel page-panel"><h2>Volumen por sesión</h2><VolumeArea rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} label={'Volumen ('+weightUnit+')'} select={openWorkout}/></section><Anatomy sessions={sessions}/>
+   <section className="panel page-panel"><h2>Volumen por sesión</h2><VolumeArea rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} label={'Volumen ('+weightUnit+')'} select={openWorkout}/></section><MuscleFocus sessions={sessions}/>
   </>}
  </>
 }
