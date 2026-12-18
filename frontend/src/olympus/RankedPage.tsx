@@ -139,7 +139,7 @@ function CompetitiveBoard({home,compare,period,mode,muscle}:{home:RankHome;compa
       <Field label="Participantes"><CustomSelect value={club} onValueChange={value=>{setClub(value);setFocus(undefined)}}
         options={[{value:'',label:'Amigos'},...(clubs.data||[]).filter(g=>g.accepted).map(g=>({value:String(g.id),label:g.name}))]}/></Field>
     </div>
-    {result.error&&<p className="error">{result.error}</p>}
+    {result.error&&<p className="error" role="alert">{result.error}</p>}
     {!result.error&&subject&&!result.data&&<p className="loading" role="status">Consultando clasificación…</p>}
     {(!subject||result.data&&!rows.length)&&<Empty icon={Trophy} title={subject?'Aún no hay rangos compartidos':'Elige un ejercicio'}/>}
     {own&&<div className="olympus-own"><span><strong>Mi posición · {own.position}.</strong><small>{rankingTitle(exercises,scope,subject)} · {own.points} pts{following?' · A '+(following.points-own.points)+' pts de la posición anterior':''}</small></span><RankBadge rank={own.rank} size={45}/></div>}
