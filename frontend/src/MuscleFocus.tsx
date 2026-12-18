@@ -4,7 +4,7 @@ import {Data,dateLabel,useApp} from './core'
 import {rankInfo} from './olympus/model'
 import {RankTag} from './olympus/RankArt'
 import {useRankedSummary} from './olympus/service'
-import {bodyOutline,foci,lines,muscles,neck,smooth,type View} from './muscleGeometry'
+import {bodyOutline,foci,frame,lines,muscles,neck,smooth,type View} from './muscleGeometry'
 import './polish/muscle-focus.css'
 
 const FULL=[0,0,150,290]
@@ -32,7 +32,7 @@ function ZoomSvg({box,label,children}:{box:number[],label:string,children:ReactN
     frame=requestAnimationFrame(step)
     return()=>cancelAnimationFrame(frame)
   },[box.join()])
-  return <svg ref={ref} className="mf-svg" viewBox={FULL.join(' ')} role="group" aria-label={label} style={{aspectRatio:box[2]+'/'+box[3]}}>{children}</svg>
+  return <svg ref={ref} className="mf-svg" viewBox={FULL.join(' ')} role="group" aria-label={label} style={{'--ar':box[2]/box[3]} as React.CSSProperties}>{children}</svg>
 }
 
 export default function MuscleFocus({sessions}:{sessions:Data[]}){
@@ -45,7 +45,7 @@ export default function MuscleFocus({sessions}:{sessions:Data[]}){
   const names=[...new Set(inFocus.map(m=>m.name))]
   const selectedName=names.includes(picked)?picked:names[0]
   const selected=inFocus.find(m=>m.name===selectedName)||inFocus[0]
-  const views=(['front','back'] as View[]).filter(view=>focus.views[view])
+  const views=(['front','back'] as View[]).filter(view=>focus.views.includes(view))
 
   // Rango competitivo real del grupo (mismo dato que la sección Competir).
   const scoreOf=(group:string)=>summary?.scores.find(item=>item.scope==='muscle'&&item.subject===group)
@@ -81,7 +81,7 @@ export default function MuscleFocus({sessions}:{sessions:Data[]}){
 
   const render=(view:View)=>{
     const ordered=muscles.filter(m=>m.view===view).sort((a,b)=>Number(a.focus===focus.id)-Number(b.focus===focus.id))
-    return <ZoomSvg key={view} box={focus.views[view]} label={viewTitle[view]+' · '+focus.label}>
+    return <ZoomSvg key={view} box={frame(focus,view)} label={viewTitle[view]+' · '+focus.label}>
       <defs>
         <linearGradient id={'mf-shine-'+view} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3"/><stop offset=".55" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
         <linearGradient id={'mf-body-'+view} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#000" stopOpacity=".3"/><stop offset=".3" stopColor="#000" stopOpacity="0"/><stop offset=".7" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".3"/></linearGradient>
