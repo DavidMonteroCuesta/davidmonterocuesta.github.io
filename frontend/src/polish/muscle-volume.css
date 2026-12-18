@@ -1,0 +1,3 @@
+/* Mapa muscular: brillo para dar volumen a cada músculo; el brillo no recibe toques. */
+.anatomy .muscle-shine{pointer-events:none;stroke:none}
+.anatomy svg{max-height:330px}

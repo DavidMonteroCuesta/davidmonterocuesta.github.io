@@ -8,6 +8,7 @@ import './polish/progress-resumen.css'
 import './polish/progress-filtros.css'
 import './polish/muscle-colors.css'
 import './polish/muscle-shape.css'
+import './polish/muscle-volume.css'
 import {useState} from 'react'
 import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
 import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
@@ -95,9 +96,11 @@ function Anatomy({sessions}:{sessions:Data[]}){
  const groupInfo=groupScore&&groupScore.rank>0?rankInfo(groupScore.rank):null
  const scoped=exercises.filter(ex=>ex.group===group)
  const render=(view:'front'|'back')=><svg key={view} viewBox="0 0 150 290" aria-label={view==='front'?'Vista frontal':'Vista posterior'}>
-  <ellipse cx="75" cy="21" rx="14" ry="17" fill="var(--raised)" stroke="var(--line)"/>
+  <defs><linearGradient id={'muscle-shine-'+view} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".26"/><stop offset=".55" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".24"/></linearGradient></defs>
+  <path d="M68 30 82 30 83 44 67 44Z" fill="var(--raised)" stroke="var(--line)" strokeWidth="1.5"/>
+  <ellipse cx="75" cy="21" rx="13" ry="17" fill="var(--raised)" stroke="var(--line)" strokeWidth="1.5"/>
   <path d={smooth("M66 34 62 43 42 45 33 60 26 91 17 136 12 156 19 161 28 148 42 116 49 87 49 107 53 120 44 142 44 180 47 203 43 229 46 264 40 277 59 279 60 263 64 227 62 204 72 174 75 151 78 174 88 204 86 227 90 263 91 279 110 277 104 264 107 229 103 203 106 180 106 142 97 120 101 107 101 87 108 116 122 148 131 161 138 156 133 136 124 91 117 60 108 45 88 43 84 34Z",1/9)} fill="var(--raised)" stroke="var(--line)" strokeWidth="2"/>
-  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={paint(z.group)}><title>{label}</title><path className="muscle" d={smooth(z[view])}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/></g>)}
+  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={paint(z.group)}><title>{label}</title><path className="muscle" d={smooth(z[view])}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/><path className="muscle-shine" fill={'url(#muscle-shine-'+view+')'} d={smooth(z[view])}/><path className="muscle-shine" fill={'url(#muscle-shine-'+view+')'} transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/></g>)}
   {view==='front'?<path className="anatomy-line" aria-hidden="true" d="M75 44V120M75 80H63M75 92H64M75 104H65M75 80H87M75 92H86M75 104H85"/>:<path className="anatomy-line" aria-hidden="true" d="M75 40V128M66 62 75 70 84 62"/>}
  </svg>
  const latest=sessions.filter(s=>s.muscles[group]).at(-1)
