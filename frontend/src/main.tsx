@@ -12,6 +12,7 @@ import {pendingNewWorkouts,writeOperation} from './workoutQueue'
 import SectionSelector from './ascension/SectionSelector'
 import {competitionLinks,competitionView,rankPath,rankView,type SectionLink} from './ascension/sections'
 import './ascension/ascension.css'
+import './polish/touch.css'
 
 const Dashboard=lazy(()=>import('./Dashboard'))
 const Library=lazy(()=>import('./Library'))
