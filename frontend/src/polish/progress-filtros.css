@@ -1,0 +1,8 @@
+/* Progreso: los dos selectores (periodo y ejercicio) siempre en una fila; texto algo menor y puntos suspensivos. */
+.progress-filters{flex-wrap:nowrap}
+.progress-filters>.forge-select{flex:4 1 0;min-width:0}
+.progress-filters>.forge-select:last-child{flex-grow:5}
+.progress-filters .forge-select-trigger{font-size:13px;padding-inline:9px;gap:6px}
+.progress-filters .forge-select-trigger>span{min-width:0}
+/* Con intervalo personalizado hay más controles: permiten saltar de fila. */
+.progress-filters:has(input){flex-wrap:wrap}
