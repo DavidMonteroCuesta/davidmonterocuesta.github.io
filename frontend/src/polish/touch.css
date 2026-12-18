@@ -1,0 +1,11 @@
+/* Objetivos táctiles de 44 px (CLAUDE.md). Solo en dispositivos con puntero táctil: el escritorio no cambia. */
+@media (pointer: coarse) {
+  button, summary, select, input, a.nav-link { touch-action: manipulation; }
+  .button, .header-button, .text-button { min-height: 44px; }
+  .icon-button { width: 44px; height: 44px; }
+  .set-grid .icon-button { width: 100%; min-height: 44px; }
+  .nav-link { min-height: 44px; }
+  .check { min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+  .button:active, .icon-button:active, .text-button:active { filter: brightness(.88); }
+}

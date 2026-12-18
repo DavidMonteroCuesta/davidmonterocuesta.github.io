@@ -1,8 +1,10 @@
-# FORGE 2.1
+# FORGE 4.0 — ASCENSION
 
 Aplicación privada por invitación para registrar entrenamientos de fuerza y cardio, planificar rutinas, seguir el progreso y comparar marcas entre amigos. La interfaz se sirve en español y la configuración inicial utiliza kg, cm y Europe/Madrid.
 
 ## GitHub Pages y Supabase
+
+Producción: frontend estático en GitHub Pages y datos en Supabase (14 migraciones en `supabase/migrations/`, que son la fuente de verdad del esquema; las ya aplicadas no se editan, se crea una nueva). Reglas de trabajo y seguridad en `CLAUDE.md`; historial de cambios de la versión en `PATCH_INSTRUCTIONS.md`.
 
 La instalación web se prepara con [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 En desarrollo, crea `frontend/.env.local` a partir de `frontend/.env.example`, configura la URL y clave publicable de Supabase y ejecuta `npm ci` y `npm run dev` en la carpeta `frontend`.

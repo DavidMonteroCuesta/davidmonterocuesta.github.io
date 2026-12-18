@@ -1,0 +1,8 @@
+/* Campos más cómodos en móvil: 44 px de alto y 16 px de texto, que evita el zoom automático de iOS al enfocar. */
+@media (pointer: coarse) {
+  input:not([type=checkbox], [type=range], [type=color], [type=radio]), textarea, select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  textarea { min-height: 88px; }
+}
