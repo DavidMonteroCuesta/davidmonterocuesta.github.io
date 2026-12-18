@@ -1,7 +1,8 @@
 /* Progreso: selector rápido de periodo, pensado para el móvil (desliza en horizontal). */
-.period-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 12px;padding:2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.period-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -13px 12px;padding:2px 13px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .period-chips::-webkit-scrollbar{display:none}
 .period-chips .chip{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;font-size:13px}
 .period-chips .chip[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--ink)}
 @media(pointer:coarse){.period-chips .chip{min-height:44px}}
 @media(min-width:751px){.period-chips{margin:0 0 12px;padding:2px 0;flex-wrap:wrap}}
+@media(max-width:365px){.period-chips{margin-inline:-9px;padding-inline:9px}}
