@@ -4,7 +4,6 @@
 .anatomy g:hover .muscle{fill-opacity:1;stroke:var(--text);stroke-width:1.4}
 .anatomy g[aria-pressed=true] .muscle{stroke:var(--text);stroke-width:2.2;fill-opacity:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--text) 55%,transparent))}
 .anatomy g:focus-visible .muscle{stroke:var(--text);stroke-width:2.6}
-.muscle-legend{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:11px;min-width:0}
-.muscle-legend>span{display:flex;flex:0 1 150px;height:8px;border-radius:99px;overflow:hidden}
-.muscle-legend>span i{flex:1}
-@media(max-width:365px){.muscle-legend small{font-size:10px}}
+.muscle-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;color:var(--muted);font-size:11px;min-width:0}
+.muscle-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid color-mix(in srgb,var(--rank-color) 45%,var(--line));border-radius:99px;color:var(--text);background:color-mix(in srgb,var(--rank-color) 12%,var(--panel));font-size:11px;font-weight:600}
+.muscle-chip::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--rank-color)}
