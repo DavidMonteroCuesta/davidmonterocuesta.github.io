@@ -1,0 +1,4 @@
+/* Icono del grupo muscular trabajado en los días de entrenamiento. */
+.day-focus{flex:none;color:var(--lime)}
+.day small:has(.day-focus){display:inline-flex;align-items:center;gap:3px}
+.day small .day-focus{width:18px;height:18px}
