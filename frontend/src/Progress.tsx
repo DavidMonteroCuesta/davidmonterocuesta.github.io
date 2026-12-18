@@ -3,9 +3,11 @@ import {RankTag} from './olympus/RankArt'
 import {markLabel,rankInfo,type RankHome} from './olympus/model'
 import {useRankedResource,useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
+import './polish/progress-periodo.css'
+import './polish/progress-resumen.css'
 import {useState} from 'react'
-import {Activity,ChartNoAxesCombined,Search,Trophy} from 'lucide-react'
-import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
+import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
+import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Data,Empty,fallback,dateLabel,localDate,num,PageTitle,shift,Sport,useApp,fold} from './core'
 
 export function Chart({rows,fields,select}:{rows:Data[],fields:Record<string,string>,select?:(id:string)=>void}){
@@ -15,6 +17,15 @@ export function Chart({rows,fields,select}:{rows:Data[],fields:Record<string,str
   <Tooltip labelFormatter={dateLabel} contentStyle={{background:'var(--panel)',borderColor:'var(--line)',borderRadius:8}}/>
   {Object.entries(fields).map(([field,label],index)=><Line key={field} dataKey={field} name={label} type="monotone" stroke={index===0?'var(--lime)':'#83bafb'} strokeWidth={2} dot={{r:3}} activeDot={{r:6,onClick:(_event:any,payload:any)=>select?.(payload.payload?.id)}} connectNulls isAnimationActive={false}/>)}
  </LineChart></ResponsiveContainer>
+}
+export function VolumeArea({rows,label,select}:{rows:Data[],label:string,select?:(id:string)=>void}){
+ if(!rows.length)return <Empty icon={ChartNoAxesCombined} title="Sin datos en este periodo"/>
+ return <ResponsiveContainer width="100%" height={220}><AreaChart data={rows} margin={{top:10,right:8,bottom:0,left:0}}>
+  <defs><linearGradient id="progressVolumeArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--lime)" stopOpacity={.35}/><stop offset="100%" stopColor="var(--lime)" stopOpacity={0}/></linearGradient></defs>
+  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 5"/><XAxis dataKey="date" tickFormatter={dateLabel} minTickGap={24} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}}/><YAxis width={40} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}} tickFormatter={(v:number)=>v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':String(v)}/>
+  <Tooltip labelFormatter={dateLabel} contentStyle={{background:'var(--panel)',borderColor:'var(--line)',borderRadius:8}}/>
+  <Area type="monotone" dataKey="volume" name={label} stroke="var(--lime)" strokeWidth={2.5} fill="url(#progressVolumeArea)" dot={false} activeDot={{r:7,onClick:(_event:any,payload:any)=>select?.(payload.payload?.id)}} isAnimationActive={false}/>
+ </AreaChart></ResponsiveContainer>
 }
 const zones:Record<string,{group:string,front?:string,back?:string}> = {
  Pectorales:{group:'Pecho',front:'M49 49 67 43 75 54 74 77 51 73Z'},
@@ -90,6 +101,7 @@ export default function Progress({page,id}:{page:string,id?:string}){
  const change=comparable.length>1?(comparable.at(-1).load/comparable[0].load-1)*100:null
  return <>
   <PageTitle title={recordMode?'Récords personales':ex?.name||'Progreso'} description={recordMode?'Marcas calculadas a partir de tus series guardadas.':ex?ex.group+' · '+ex.equipment:'Consulta tu rendimiento, frecuencia y distribución muscular.'} action={ex&&<button className="button secondary" onClick={()=>go('progreso')}>Progreso global</button>}/>
+  <div className="period-chips" role="group" aria-label="Periodo rápido">{[['7','7 d'],['30','30 d'],['90','3 m'],['365','1 año'],['all','Todo']].map(([value,label])=><button key={value} type="button" className="chip" aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}</div>
   <div className="toolbar"><CustomSelect aria-label="Periodo" value={period} onValueChange={setPeriod} options={Object.entries({'7':'Últimos 7 días','30':'Últimos 30 días','90':'Últimos 90 días','183':'Últimos 6 meses','365':'Último año',all:'Historial completo',custom:'Intervalo personalizado'}).map(([v,label])=>({value:String(v),label:String(label)}))}/>{period==='custom'&&<><input aria-label="Desde" type="date" value={custom.from} onChange={e=>setCustom({...custom,from:e.target.value})}/><input aria-label="Hasta" type="date" value={custom.to} onChange={e=>setCustom({...custom,to:e.target.value})}/></>}
   {!recordMode&&<CustomSelect aria-label="Ver ejercicio" value={id||''} onValueChange={next=>go('progreso'+(next?'/'+next:''))} options={[{value:"",label:"Todos los ejercicios"}, ...exercises.map(e=>({value:String(e.id),label:String(e.name)}))]}/>}</div>
   {recordMode?<section className="panel page-panel"><div className="toolbar"><input type="search" aria-label="Buscar récords" placeholder="Buscar por ejercicio" value={query} onChange={e=>setQuery(e.target.value)}/><CustomSelect aria-label="Tipo de récord" value={metric} onValueChange={setMetric} options={['all','Carga','Repeticiones','Volumen','1RM estimado','Duración','Distancia','Menor asistencia'].map(v=>({value:String(v),label:String(v==='all'?'Todos los récords':v)}))}/></div>{records.length?<div className="stack">{records.slice(0,recordLimit).map((r:Data,i:number)=><button className="list-row" key={i} onClick={()=>openWorkout(r.workout)}><Trophy size={17}/><span><b>{r.name}</b><small>{r.type} · {dateLabel(r.date)}</small></span><b>{num(r.value,2)}</b></button>)}{records.length>recordLimit&&<button className="button secondary" onClick={()=>setRecordLimit(recordLimit+40)}>Ver más récords</button>}</div>:<Empty icon={Trophy} title="Sin récords en este periodo">Las marcas aparecerán al finalizar entrenamientos con series compatibles.</Empty>}</section>:ex?<>
@@ -100,8 +112,11 @@ export default function Progress({page,id}:{page:string,id?:string}){
    {!!points.length&&<section className="panel page-panel"><h2>Sesiones</h2><div className="stack">{[...points].reverse().slice(0,50).map((p:Data)=><button className="list-row" key={p.id} onClick={()=>openWorkout(p.id)}><span>{dateLabel(p.date)}<small>{p.sets} series · {p.reps} reps en la mejor serie</small></span><b>{num(weight(p.load),1)} {weightUnit}</b></button>)}</div></section>}
    <ExerciseRankHistory exercise={ex.sharedExercise||ex.id}/>
   </>:<>
-   <div className="tiles" style={{marginBottom:14}}>{Object.entries({Entrenamientos:sessions.length,'Volumen externo':num(weight(sum('volume')),1)+' '+weightUnit,'Series efectivas':sum('sets'),Repeticiones:sum('reps'),'Duración media':sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}).map(([k,v])=><article className="panel tile" key={k}><span className="muted">{k}</span><b className="stat-number">{v}</b></article>)}</div>
-   <section className="panel page-panel"><h2>Volumen por sesión</h2><Chart rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} fields={{volume:'Volumen ('+weightUnit+')'}} select={openWorkout}/></section><Anatomy sessions={sessions}/>
+   <section className="progress-summary" aria-label="Resumen del periodo">
+    <article className="panel summary-hero"><span className="summary-icon" aria-hidden="true"><Dumbbell size={22}/></span><div><span className="muted">Entrenamientos</span><b className="stat-number">{sessions.length}</b></div><div className="summary-side"><span className="muted">Duración media</span><b>{sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}</b></div></article>
+    <div className="summary-grid">{([['Volumen externo',num(weight(sum('volume')),1)+' '+weightUnit,Weight],['Series efectivas',sum('sets'),Layers],['Repeticiones',sum('reps'),Repeat]] as [string,string|number,any][]).map(([k,v,Icon])=><article className="panel summary-card" key={k}><header><Icon size={15} aria-hidden="true"/>{k}</header><b className="stat-number">{v}</b></article>)}</div>
+   </section>
+   <section className="panel page-panel"><h2>Volumen por sesión</h2><VolumeArea rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} label={'Volumen ('+weightUnit+')'} select={openWorkout}/></section><Anatomy sessions={sessions}/>
   </>}
  </>
 }

@@ -1,0 +1,14 @@
+/* Progreso: resumen de cifras con tarjeta principal y rejilla de dos columnas. */
+.progress-summary{display:grid;gap:10px;margin-bottom:14px}
+.summary-hero{display:flex;align-items:center;gap:14px;padding:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--lime) 14%,var(--panel)),var(--panel) 70%);border-color:color-mix(in srgb,var(--lime) 28%,var(--line))}
+.summary-hero .stat-number{display:block;font-size:44px;font-variant-numeric:tabular-nums;margin-top:4px}
+.summary-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--lime) 16%,var(--raised));color:var(--lime)}
+.summary-side{margin-left:auto;text-align:right;display:grid;gap:4px}
+.summary-side b{font-size:18px;font-variant-numeric:tabular-nums}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.summary-card{padding:13px;display:grid;gap:8px;min-width:0}
+.summary-card:first-child{grid-column:1/-1}
+.summary-card header{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:600}
+.summary-card header svg{color:var(--lime)}
+.summary-card .stat-number{font-size:26px;font-variant-numeric:tabular-nums}
+@media(min-width:751px){.progress-summary{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card:first-child{grid-column:auto}}
