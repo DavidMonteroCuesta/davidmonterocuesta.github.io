@@ -1,0 +1,3 @@
+/* Mapa muscular: contorno corporal suave y líneas de definición (columna, línea alba, cuello) sin interacción. */
+.anatomy .anatomy-line{fill:none;stroke:color-mix(in srgb,var(--text) 22%,transparent);stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.anatomy svg{filter:drop-shadow(0 6px 10px color-mix(in srgb,#000 30%,transparent))}
