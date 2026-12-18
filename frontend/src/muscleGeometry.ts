@@ -11,18 +11,18 @@ export type Muscle={
   sub?:string          // subgrupo del catálogo (Cuádriceps, Deltoides lateral…), si existe
   note:string
 }
-export type Focus={id:string,label:string,icon:string,views:Partial<Record<View,[number,number,number,number]>>,description:string}
+export type Focus={id:string,label:string,icon:string,views:View[],both:boolean,description:string}  // both: la figura se enfoca con los dos lados (pecho, espalda, abdomen)
 
 export const bodyOutline="M66 34 62 43 42 45 33 60 26 91 17 136 12 156 19 161 28 148 42 116 49 87 49 107 53 120 44 142 44 180 47 203 43 229 46 264 40 277 59 279 60 263 64 227 62 204 72 174 75 151 78 174 88 204 86 227 90 263 91 279 110 277 104 264 107 229 103 203 106 180 106 142 97 120 101 107 101 87 108 116 122 148 131 161 138 156 133 136 124 91 117 60 108 45 88 43 84 34Z"
 export const neck="M68 30 82 30 83 44 67 44Z"
 
 export const foci:Focus[]=[
-  {id:'pierna',label:'Pierna',icon:'squat',description:'Cuádriceps, aductores y gemelo por delante; glúteos, femorales y gemelos por detrás.',views:{front:[34,118,46,164],back:[34,118,46,164]}},
-  {id:'pecho',label:'Pecho',icon:'bench',description:'Pectoral mayor, con la porción clavicular (superior) y la esternocostal.',views:{front:[26,34,98,58]}},
-  {id:'espalda',label:'Espalda',icon:'pullup',description:'Trapecio, dorsal ancho, romboides, redondo mayor y zona lumbar.',views:{back:[26,30,98,100]}},
-  {id:'hombros',label:'Hombros',icon:'raise',description:'Las tres cabezas del deltoides: anterior, lateral y posterior.',views:{front:[20,32,56,62],back:[20,32,56,62]}},
-  {id:'brazos',label:'Brazos',icon:'curl',description:'Bíceps y flexores por delante; tríceps y extensores por detrás.',views:{front:[6,44,46,120],back:[6,44,46,120]}},
-  {id:'abdomen',label:'Abdomen',icon:'crunch',description:'Recto abdominal por bloques y oblicuos.',views:{front:[40,66,70,64]}}
+  {id:'pierna',label:'Pierna',icon:'squat',description:'Cuádriceps, aductores y gemelo por delante; glúteos, femorales y gemelos por detrás.',views:['front','back'],both:false},
+  {id:'pecho',label:'Pecho',icon:'bench',description:'Pectoral mayor, con la porción clavicular (superior) y la esternocostal.',views:['front'],both:true},
+  {id:'espalda',label:'Espalda',icon:'pullup',description:'Trapecio, dorsal ancho, romboides, redondo mayor y zona lumbar.',views:['back'],both:true},
+  {id:'hombros',label:'Hombros',icon:'raise',description:'Las tres cabezas del deltoides: anterior, lateral y posterior.',views:['front','back'],both:false},
+  {id:'brazos',label:'Brazos',icon:'curl',description:'Bíceps y flexores por delante; tríceps y extensores por detrás.',views:['front','back'],both:false},
+  {id:'abdomen',label:'Abdomen',icon:'crunch',description:'Recto abdominal por bloques y oblicuos.',views:['front'],both:true}
 ]
 
 export const muscles:Muscle[]=[
@@ -68,6 +68,26 @@ export const muscles:Muscle[]=[
   {id:'recto-superior',name:'Recto abdominal superior',group:'Abdominales',focus:'abdomen',view:'front',paths:['M65 80 74 80 74 91 65 91Z','M65 93 74 93 74 104 65 105Z'],note:'Flexiona el tronco: crunch y elevaciones de tronco.'},
   {id:'recto-inferior',name:'Recto abdominal inferior',group:'Abdominales',focus:'abdomen',view:'front',paths:['M66 106 74 106 74 118 67 116Z'],note:'Eleva la pelvis: elevaciones de piernas.'}
 ]
+
+
+// Encuadre automático: caja del grupo + margen, para que ningún músculo quede cortado y el borde se desvanezca (máscara CSS).
+export function frame(f:Focus,_view?:View):[number,number,number,number]{
+  let minX=150,maxX=0,minY=290,maxY=0
+  for(const m of muscles)if(m.focus===f.id)for(const d of m.paths){   // frente y espalda comparten caja: las dos figuras quedan alineadas
+    const n=(d.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number)
+    for(let i=0;i+1<n.length;i+=2){
+      for(const x of f.both?[n[i],150-n[i]]:[n[i]]){minX=Math.min(minX,x);maxX=Math.max(maxX,x)}
+      minY=Math.min(minY,n[i+1]);maxY=Math.max(maxY,n[i+1])
+    }
+  }
+  let w=maxX-minX,h=maxY-minY
+  const padX=Math.max(9,w*.26),padY=Math.max(9,h*.26)
+  let x=minX-padX,y=minY-padY
+  w+=2*padX;h+=2*padY
+  if(w/h<.45){const next=h*.45;x-=(next-w)/2;w=next}      // figuras altas: se ve parte del entorno en vez de una tira
+  if(w/h>1.5){const next=w/1.5;y-=(next-h)/2;h=next}
+  return [x,y,w,h]
+}
 
 // Líneas de definición (no interactivas): centro del cuerpo y lado izquierdo, reflejado.
 export const lines:Record<View,{center:string,half:string}>={
