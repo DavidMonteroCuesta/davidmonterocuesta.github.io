@@ -1,0 +1,2 @@
+/* Actividad semanal del inicio: el icono del grupo hereda el color del día completado. */
+.week-day .day-focus{color:inherit;width:20px;height:20px}

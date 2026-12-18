@@ -1,6 +1,9 @@
 import CustomSelect from './components/CustomSelect'
 import {useEffect,useState} from 'react'
 import {Activity,ArrowDown,ArrowRight,ArrowUp,CalendarDays,ChartNoAxesCombined,Check,Clock3,Dumbbell,Flame,ListChecks,Play,Scale,SlidersHorizontal,Target,Trophy,Users,Weight} from 'lucide-react'
+import {dayFocus,DayIcon} from './dayFocus'
+import './polish/day-focus.css'
+import './polish/week-focus.css'
 import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {api,Data,dateLabel,Empty,fallback,localDate,Modal,num,Row,shift,useAction,useApp} from './core'
 
@@ -99,7 +102,7 @@ export default function Dashboard(){
       const explicit=store.schedule?.find((row:Row)=>row.data.date===date)
       const planned=explicit?Boolean(explicit.data.routineId):(store.routine||[]).some((r:Row)=>!r.data.archived&&r.data.days?.includes(day))
       const marker=done?'Completado':planned?'Planificado':'Sin entrenamiento'
-      return <button key={date} title={marker} aria-label={dateLabel(date)+' · '+marker} onClick={()=>go('calendario?fecha='+date)}><span>{['L','M','X','J','V','S','D'][day]}</span><span className={'week-day '+(done?'done':planned?'planned':date===today?'today':'')}>{done?<Check size={16}/>:planned?<Dumbbell size={14}/>:Number(date.slice(-2))}</span></button>
+      return <button key={date} title={marker} aria-label={dateLabel(date)+' · '+marker} onClick={()=>go('calendario?fecha='+date)}><span>{['L','M','X','J','V','S','D'][day]}</span><span className={'week-day '+(done?'done':planned?'planned':date===today?'today':'')}>{done?<DayIcon focus={dayFocus(thisWeek.filter(session=>session.date===date))} size={20}/>:planned?<Dumbbell size={14}/>:Number(date.slice(-2))}</span></button>
     })}</div>
     <div className="week-meta"><span className="week-summary">Objetivo semanal</span><strong>{thisWeek.length} / {prefs.weekly||4}</strong></div>
     <progress aria-label="Cumplimiento semanal" value={Math.min(thisWeek.length,prefs.weekly||4)} max={prefs.weekly||4}/>
