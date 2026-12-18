@@ -12,6 +12,7 @@ import {pendingNewWorkouts,writeOperation} from './workoutQueue'
 import SectionSelector from './ascension/SectionSelector'
 import {competitionLinks,competitionView,rankPath,rankView,type SectionLink} from './ascension/sections'
 import './ascension/ascension.css'
+import './polish/orientation.css'
 import './polish/touch.css'
 import './polish/forms.css'
 import './polish/type.css'
@@ -51,6 +52,13 @@ const invitationCode=()=>new URLSearchParams(location.hash.slice(1)).get('invita
 const retiredRoutes=new Map([['mapa-muscular','progreso'],['personalizacion','perfil']])
 const current=()=>window.location.pathname.replace(/^\/+|\/+$/g,'').split('/')
 
+// En móvil la app es vertical. El bloqueo real solo funciona en la PWA instalada; en el navegador se avisa al girar.
+function RotateNotice(){
+ useEffect(()=>{
+  try{(screen.orientation as any)?.lock?.('portrait')?.catch?.(()=>{})}catch{/* no disponible fuera de la PWA */}
+ },[])
+ return <div className="rotate-notice" role="alert"><p><b>Gira el móvil</b><br/>FORGE se usa en vertical.</p></div>
+}
 function App(){
  const [route,setRoute]=useState(current)
  const [store,setStore]=useState<Store>({})
@@ -262,6 +270,7 @@ function App(){
     <button className="button primary" onClick={()=>{localStorage.setItem('forge-news-4','1');setNews(false)}}>Entendido</button>
   </Modal>}
   {!online&&<div className="offline-indicator"><WifiOff size={16}/> Sin conexión</div>}
+  <RotateNotice/>
   {toast&&<div className="toast" role="status">{toast}<button className="icon-button" aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={16}/></button></div>}
   {auth&&<Auth recovery={recovery} configured={cloudEnabled||account.configured} enabled={account.setupCode} loaded={loaded} invited={inviteMode} toggleInvite={()=>setInviteMode(p=>!p)} close={()=>{setAuth(false);setRecovery(false)}} onDone={async()=>{await identify();setInviteMode(false);setAuth(false);setRecovery(false);if(invitationCode()||location.search.includes('recovery='))go('perfil');notify('Sesión iniciada')}}/>}
   {worker&&page!=='entrenar'&&<div className="offline-indicator"><button className="button secondary" onClick={()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});worker.postMessage('FORGE_UPDATE')}}>Actualizar FORGE</button></div>}
