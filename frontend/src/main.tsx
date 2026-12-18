@@ -13,6 +13,7 @@ import SectionSelector from './ascension/SectionSelector'
 import {competitionLinks,competitionView,rankPath,rankView,type SectionLink} from './ascension/sections'
 import './ascension/ascension.css'
 import './polish/touch.css'
+import './polish/forms.css'
 
 const Dashboard=lazy(()=>import('./Dashboard'))
 const Library=lazy(()=>import('./Library'))
