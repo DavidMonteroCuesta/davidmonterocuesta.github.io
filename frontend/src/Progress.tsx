@@ -8,6 +8,7 @@ import './polish/progress-resumen.css'
 import './polish/progress-filtros.css'
 import './polish/muscle-colors.css'
 import './polish/muscle-shape.css'
+import './polish/muscle-volume.css'
 import {useState} from 'react'
 import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
 import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
@@ -80,17 +81,30 @@ function Anatomy({sessions}:{sessions:Data[]}){
   Object.entries(s.indirect).forEach(([k,v])=>indirect[k]=(indirect[k]||0)+v)
  }
  const group=zones[selected].group
- const peak=Math.max(0,...Object.values(counts).map(Number))
- const tone=(name:string)=>counts[name]&&peak?ranks[Math.min(ranks.length-1,Math.floor(counts[name]/peak*(ranks.length-.001)))][3]:''
+ const summary=useRankedSummary()
+ // Rango competitivo real del grupo (mismo dato que la pestaña Competir: puntos del modo absoluto).
+ const scoreOf=(name:string)=>summary?.scores.find(item=>item.scope==='muscle'&&item.subject===name)
+ const paint=(name:string)=>{
+  const score=scoreOf(name)
+  return score&&score.rank>0?'color-mix(in srgb,'+rankInfo(score.rank).color+' 82%,var(--panel))':'color-mix(in srgb,var(--text) 9%,var(--raised))'
+ }
+ const present=[...new Map([...new Set(Object.values(zones).map(zone=>zone.group))].flatMap(name=>{
+  const score=scoreOf(name)
+  return score&&score.rank>0?[[rankInfo(score.rank).tier,rankInfo(score.rank)] as const]:[]
+ })).values()]
+ const groupScore=scoreOf(group)
+ const groupInfo=groupScore&&groupScore.rank>0?rankInfo(groupScore.rank):null
  const scoped=exercises.filter(ex=>ex.group===group)
  const render=(view:'front'|'back')=><svg key={view} viewBox="0 0 150 290" aria-label={view==='front'?'Vista frontal':'Vista posterior'}>
-  <ellipse cx="75" cy="21" rx="14" ry="17" fill="var(--raised)" stroke="var(--line)"/>
+  <defs><linearGradient id={'muscle-shine-'+view} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".26"/><stop offset=".55" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".24"/></linearGradient></defs>
+  <path d="M68 30 82 30 83 44 67 44Z" fill="var(--raised)" stroke="var(--line)" strokeWidth="1.5"/>
+  <ellipse cx="75" cy="21" rx="13" ry="17" fill="var(--raised)" stroke="var(--line)" strokeWidth="1.5"/>
   <path d={smooth("M66 34 62 43 42 45 33 60 26 91 17 136 12 156 19 161 28 148 42 116 49 87 49 107 53 120 44 142 44 180 47 203 43 229 46 264 40 277 59 279 60 263 64 227 62 204 72 174 75 151 78 174 88 204 86 227 90 263 91 279 110 277 104 264 107 229 103 203 106 180 106 142 97 120 101 107 101 87 108 116 122 148 131 161 138 156 133 136 124 91 117 60 108 45 88 43 84 34Z",1/9)} fill="var(--raised)" stroke="var(--line)" strokeWidth="2"/>
-  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={tone(z.group)||'var(--panel)'}><title>{label}</title><path className="muscle" d={smooth(z[view])}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/></g>)}
+  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={paint(z.group)}><title>{label}</title><path className="muscle" d={smooth(z[view])}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/><path className="muscle-shine" fill={'url(#muscle-shine-'+view+')'} d={smooth(z[view])}/><path className="muscle-shine" fill={'url(#muscle-shine-'+view+')'} transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/></g>)}
   {view==='front'?<path className="anatomy-line" aria-hidden="true" d="M75 44V120M75 80H63M75 92H64M75 104H65M75 80H87M75 92H86M75 104H85"/>:<path className="anatomy-line" aria-hidden="true" d="M75 40V128M66 62 75 70 84 62"/>}
  </svg>
  const latest=sessions.filter(s=>s.muscles[group]).at(-1)
- return <section className="panel page-panel"><h2>Mapa muscular</h2><p className="muted" style={{marginBottom:12}}>El color de cada zona sigue la paleta de rangos según tus series directas por grupo. Selecciona una zona para explorar su grupo.</p><div className="muscle-layout"><div className="anatomy-wrap"><div className="anatomy">{render('front')}{render('back')}</div><div className="muscle-legend" aria-hidden="true"><small>Menos series</small><span>{ranks.map(r=><i key={r[0]} style={{background:r[3]}}/>)}</span><small>Más series</small></div></div><div className="stack"><CustomSelect aria-label="Zona muscular" value={selected} onValueChange={setSelected} options={selectOptions(Object.keys(zones))}/><h3>{selected} · {group}</h3><span className="muted">{counts[group]||0} series directas · {indirect[group]||0} indirectas</span><span className="muted">Última sesión en el periodo: {latest?dateLabel(latest.date):'—'}</span>{prefs.muscleGoals?.[group]>0&&<span className="muted">Objetivo semanal · {prefs.muscleGoals[group]} series</span>}{scoped.slice().sort((a,b)=>(store.analytics?.exercises[b.id]?.length||0)-(store.analytics?.exercises[a.id]?.length||0)).slice(0,5).map(ex=><button className="list-row" key={ex.id} onClick={()=>go('progreso/'+ex.id)}><span>{ex.name}</span><small>{store.analytics?.exercises[ex.id]?.length||0} sesiones</small></button>)}</div></div></section>
+ return <section className="panel page-panel"><h2>Mapa muscular</h2><p className="muted" style={{marginBottom:12}}>Cada zona muestra el rango competitivo de su grupo muscular, el mismo de la sección Competir. Selecciona una zona para explorar su grupo.</p><div className="muscle-layout"><div className="anatomy-wrap"><div className="anatomy">{render('front')}{render('back')}</div><div className="muscle-legend" role="list" aria-label="Rangos competitivos de tus grupos">{present.length?present.map(info=><span role="listitem" className="muscle-chip" key={info.tier} style={{'--rank-color':info.color} as React.CSSProperties}>{ranks.find(r=>r[0]===info.tier)?.[1]}</span>):<small>Sin rango competitivo todavía: registra marcas válidas en días distintos.</small>}</div></div><div className="stack"><CustomSelect aria-label="Zona muscular" value={selected} onValueChange={setSelected} options={selectOptions(Object.keys(zones))}/><h3>{selected} · {group}</h3>{groupInfo?<RankTag score={groupScore}/>:<span className="muted">Sin rango competitivo</span>}{groupInfo&&groupScore&&<span className="muted">{groupInfo.next?Math.max(0,Math.ceil(groupInfo.next-groupScore.points))+' pts para la siguiente división':'Rango máximo alcanzado'}</span>}<span className="muted">{counts[group]||0} series directas · {indirect[group]||0} indirectas</span><span className="muted">Última sesión en el periodo: {latest?dateLabel(latest.date):'—'}</span>{prefs.muscleGoals?.[group]>0&&<span className="muted">Objetivo semanal · {prefs.muscleGoals[group]} series</span>}{scoped.slice().sort((a,b)=>(store.analytics?.exercises[b.id]?.length||0)-(store.analytics?.exercises[a.id]?.length||0)).slice(0,5).map(ex=><button className="list-row" key={ex.id} onClick={()=>go('progreso/'+ex.id)}><span>{ex.name}</span><small>{store.analytics?.exercises[ex.id]?.length||0} sesiones</small></button>)}</div></div></section>
 }
 export default function Progress({page,id}:{page:string,id?:string}){
  const {store,exercises,prefs,go,openWorkout}=useApp()
