@@ -25,12 +25,35 @@ export async function rpc(name:string,args?:Record<string,any>){
 export async function session(){
   return checked(await supabase.auth.getSession()).session
 }
+// Las URLs firmadas duran 300 s: se reutilizan 240 s y las peticiones del mismo momento se agrupan en una sola.
+const signedLife=300,signedReuse=240_000
+const signedCache=new Map<string,{url:string,until:number}>()
+let signedQueue:{path:string,resolve:(url:string)=>void,reject:(error:unknown)=>void}[]=[]
+async function flushSigned(){
+  const batch=signedQueue
+  signedQueue=[]
+  try{
+    const paths=[...new Set(batch.map(item=>item.path))]
+    const rows=checked(await supabase.storage.from(photoBucket).createSignedUrls(paths,signedLife))
+    const urls=new Map<string,string>()
+    for(const row of rows)if(row.path&&row.signedUrl&&!row.error)urls.set(row.path,row.signedUrl)
+    for(const item of batch){
+      const url=urls.get(item.path)
+      if(url){signedCache.set(item.path,{url,until:Date.now()+signedReuse});item.resolve(url)}
+      else item.reject(new ApiError(404,'No se pudo firmar la foto'))
+    }
+  }catch(error){for(const item of batch)item.reject(error)}
+}
 export async function signedPhoto(id:string,thumb=false){
   const current=await session()
   if(!current)throw new ApiError(401,'Inicia sesión para ver esta foto')
-  return checked(await supabase.storage.from(photoBucket).createSignedUrl(
-    current.user.id+'/'+id+(thumb?'-thumb':'')+'.jpg',300
-  )).signedUrl
+  const path=current.user.id+'/'+id+(thumb?'-thumb':'')+'.jpg'
+  const cached=signedCache.get(path)
+  if(cached&&cached.until>Date.now())return cached.url
+  return new Promise<string>((resolve,reject)=>{
+    if(!signedQueue.length)setTimeout(flushSigned,25)
+    signedQueue.push({path,resolve,reject})
+  })
 }
 
 export function compressImage(input:File,max:number,quality:number):Promise<Blob>{

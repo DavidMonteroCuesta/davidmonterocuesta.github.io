@@ -1,5 +1,7 @@
 # Estado de implementación — FORGE 2.1
 
+> Documento histórico de la migración a Supabase (FORGE 2.1). Desde entonces el esquema ha crecido de 6 a 14 migraciones (olympus, beyond, ascension) y la versión actual es FORGE 4.0. Para el estado vigente consulta `README.md`, `CLAUDE.md` y `supabase/migrations/`.
+
 ## Auditoría previa de FORGE 2.0
 
 El proyecto existente conserva React, TypeScript, Vite, FastAPI, SQLite y Docker. Antes de cambiar el acceso a datos se inspeccionaron los formularios, rutas, modelos, tablas, dependencias, migraciones y pruebas. Pasaron 13 pruebas de API/analítica y tres flujos en Chromium del sistema anterior. La migración no cambia la base SQLite del usuario. La configuración de reversión fuerza el transporte FastAPI y conserva las instrucciones Docker.
