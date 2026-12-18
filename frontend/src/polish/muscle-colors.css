@@ -1,0 +1,10 @@
+/* Mapa muscular: la intensidad usa la paleta de rangos de la app; la zona elegida se marca con trazo claro y brillo. */
+.anatomy-wrap{display:grid;gap:10px;min-width:0}
+.anatomy .muscle{stroke:color-mix(in srgb,#000 38%,transparent);stroke-width:1;stroke-linejoin:round;fill-opacity:.94;transition:fill-opacity .12s}
+.anatomy g:hover .muscle{fill-opacity:1;stroke:var(--text);stroke-width:1.4}
+.anatomy g[aria-pressed=true] .muscle{stroke:var(--text);stroke-width:2.2;fill-opacity:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--text) 55%,transparent))}
+.anatomy g:focus-visible .muscle{stroke:var(--text);stroke-width:2.6}
+.muscle-legend{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:11px;min-width:0}
+.muscle-legend>span{display:flex;flex:0 1 150px;height:8px;border-radius:99px;overflow:hidden}
+.muscle-legend>span i{flex:1}
+@media(max-width:365px){.muscle-legend small{font-size:10px}}
