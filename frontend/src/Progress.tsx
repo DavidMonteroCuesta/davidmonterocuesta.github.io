@@ -4,8 +4,9 @@ import {markLabel,rankInfo,type RankHome} from './olympus/model'
 import {useRankedResource,useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
 import './polish/progress-periodo.css'
+import './polish/progress-resumen.css'
 import {useState} from 'react'
-import {Activity,ChartNoAxesCombined,Search,Trophy} from 'lucide-react'
+import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Data,Empty,fallback,dateLabel,localDate,num,PageTitle,shift,Sport,useApp,fold} from './core'
 
@@ -102,7 +103,10 @@ export default function Progress({page,id}:{page:string,id?:string}){
    {!!points.length&&<section className="panel page-panel"><h2>Sesiones</h2><div className="stack">{[...points].reverse().slice(0,50).map((p:Data)=><button className="list-row" key={p.id} onClick={()=>openWorkout(p.id)}><span>{dateLabel(p.date)}<small>{p.sets} series · {p.reps} reps en la mejor serie</small></span><b>{num(weight(p.load),1)} {weightUnit}</b></button>)}</div></section>}
    <ExerciseRankHistory exercise={ex.sharedExercise||ex.id}/>
   </>:<>
-   <div className="tiles" style={{marginBottom:14}}>{Object.entries({Entrenamientos:sessions.length,'Volumen externo':num(weight(sum('volume')),1)+' '+weightUnit,'Series efectivas':sum('sets'),Repeticiones:sum('reps'),'Duración media':sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}).map(([k,v])=><article className="panel tile" key={k}><span className="muted">{k}</span><b className="stat-number">{v}</b></article>)}</div>
+   <section className="progress-summary" aria-label="Resumen del periodo">
+    <article className="panel summary-hero"><span className="summary-icon" aria-hidden="true"><Dumbbell size={22}/></span><div><span className="muted">Entrenamientos</span><b className="stat-number">{sessions.length}</b></div><div className="summary-side"><span className="muted">Duración media</span><b>{sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}</b></div></article>
+    <div className="summary-grid">{([['Volumen externo',num(weight(sum('volume')),1)+' '+weightUnit,Weight],['Series efectivas',sum('sets'),Layers],['Repeticiones',sum('reps'),Repeat]] as [string,string|number,any][]).map(([k,v,Icon])=><article className="panel summary-card" key={k}><header><Icon size={15} aria-hidden="true"/>{k}</header><b className="stat-number">{v}</b></article>)}</div>
+   </section>
    <section className="panel page-panel"><h2>Volumen por sesión</h2><Chart rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} fields={{volume:'Volumen ('+weightUnit+')'}} select={openWorkout}/></section><Anatomy sessions={sessions}/>
   </>}
  </>
