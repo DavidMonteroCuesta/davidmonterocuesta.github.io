@@ -1,10 +1,13 @@
 import {RankJourney,RankSimulator} from './beyond/RankJourney'
 import {RankTag} from './olympus/RankArt'
-import {markLabel,rankInfo,type RankHome} from './olympus/model'
+import {markLabel,rankInfo,ranks,type RankHome} from './olympus/model'
 import {useRankedResource,useRankedSummary} from './olympus/service'
 import CustomSelect, {selectOptions} from './components/CustomSelect'
 import './polish/progress-periodo.css'
 import './polish/progress-resumen.css'
+import './polish/progress-filtros.css'
+import './polish/muscle-colors.css'
+import './polish/muscle-shape.css'
 import {useState} from 'react'
 import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
 import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
@@ -48,6 +51,25 @@ const zones:Record<string,{group:string,front?:string,back?:string}> = {
  Abductores:{group:'Pierna',front:'M49 123 61 122 51 140 46 160 45 142Z'},
  Gemelos:{group:'Pierna',front:'M49 212 59 212 59 231 54 262 46 262 45 237Z',back:'M48 211 59 210 61 232 55 252 47 251 44 230Z'}
 }
+// Suaviza polígonos (curvas Catmull-Rom) para que las zonas tengan formas orgánicas en vez de aristas rectas.
+const smoothed=new Map<string,string>()
+function smooth(d:string,k=1/7){
+ const hit=smoothed.get(d)
+ if(hit)return hit
+ const n=(d.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number)
+ const p:[number,number][]=[]
+ for(let i=0;i+1<n.length;i+=2)p.push([n[i],n[i+1]])
+ if(p.length<3)return d
+ const at=(i:number)=>p[(i+p.length)%p.length]
+ let out='M'+p[0][0]+' '+p[0][1]
+ for(let i=0;i<p.length;i++){
+  const a=at(i-1),b=at(i),c=at(i+1),e=at(i+2)
+  out+='C'+(b[0]+(c[0]-a[0])*k).toFixed(1)+' '+(b[1]+(c[1]-a[1])*k).toFixed(1)+' '+(c[0]-(e[0]-b[0])*k).toFixed(1)+' '+(c[1]-(e[1]-b[1])*k).toFixed(1)+' '+c[0]+' '+c[1]
+ }
+ out+='Z'
+ smoothed.set(d,out)
+ return out
+}
 function Anatomy({sessions}:{sessions:Data[]}){
  const {exercises,go,store,prefs}=useApp()
  const [selected,setSelected]=useState('Pectorales')
@@ -58,14 +80,17 @@ function Anatomy({sessions}:{sessions:Data[]}){
   Object.entries(s.indirect).forEach(([k,v])=>indirect[k]=(indirect[k]||0)+v)
  }
  const group=zones[selected].group
+ const peak=Math.max(0,...Object.values(counts).map(Number))
+ const tone=(name:string)=>counts[name]&&peak?ranks[Math.min(ranks.length-1,Math.floor(counts[name]/peak*(ranks.length-.001)))][3]:''
  const scoped=exercises.filter(ex=>ex.group===group)
  const render=(view:'front'|'back')=><svg key={view} viewBox="0 0 150 290" aria-label={view==='front'?'Vista frontal':'Vista posterior'}>
   <ellipse cx="75" cy="21" rx="14" ry="17" fill="var(--raised)" stroke="var(--line)"/>
-  <path d="M66 34 62 43 42 45 33 60 26 91 17 136 12 156 19 161 28 148 42 116 49 87 49 107 53 120 44 142 44 180 47 203 43 229 46 264 40 277 59 279 60 263 64 227 62 204 72 174 75 151 78 174 88 204 86 227 90 263 91 279 110 277 104 264 107 229 103 203 106 180 106 142 97 120 101 107 101 87 108 116 122 148 131 161 138 156 133 136 124 91 117 60 108 45 88 43 84 34Z" fill="var(--raised)" stroke="var(--line)" strokeWidth="2"/>
-  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={selected===label?'var(--lime)':counts[z.group]?'color-mix(in srgb,var(--lime) '+Math.min(85,20+counts[z.group]*5)+'%,var(--raised))':'var(--panel)'}><title>{label}</title><path className="muscle" d={z[view]}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={z[view]}/></g>)}
+  <path d={smooth("M66 34 62 43 42 45 33 60 26 91 17 136 12 156 19 161 28 148 42 116 49 87 49 107 53 120 44 142 44 180 47 203 43 229 46 264 40 277 59 279 60 263 64 227 62 204 72 174 75 151 78 174 88 204 86 227 90 263 91 279 110 277 104 264 107 229 103 203 106 180 106 142 97 120 101 107 101 87 108 116 122 148 131 161 138 156 133 136 124 91 117 60 108 45 88 43 84 34Z",1/9)} fill="var(--raised)" stroke="var(--line)" strokeWidth="2"/>
+  {Object.entries(zones).filter(([,z])=>z[view]).map(([label,z])=><g key={label} role="button" aria-label={label} aria-pressed={selected===label} tabIndex={0} style={{outline:'none'}} onClick={()=>setSelected(label)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(label)}}} fill={tone(z.group)||'var(--panel)'}><title>{label}</title><path className="muscle" d={smooth(z[view])}/><path className="muscle" transform="translate(150 0) scale(-1 1)" d={smooth(z[view])}/></g>)}
+  {view==='front'?<path className="anatomy-line" aria-hidden="true" d="M75 44V120M75 80H63M75 92H64M75 104H65M75 80H87M75 92H86M75 104H85"/>:<path className="anatomy-line" aria-hidden="true" d="M75 40V128M66 62 75 70 84 62"/>}
  </svg>
  const latest=sessions.filter(s=>s.muscles[group]).at(-1)
- return <section className="panel page-panel"><h2>Mapa muscular</h2><p className="muted" style={{marginBottom:12}}>La intensidad representa series directas por grupo. Selecciona una zona para explorar su grupo.</p><div className="muscle-layout"><div className="anatomy">{render('front')}{render('back')}</div><div className="stack"><CustomSelect aria-label="Zona muscular" value={selected} onValueChange={setSelected} options={selectOptions(Object.keys(zones))}/><h3>{selected} · {group}</h3><span className="muted">{counts[group]||0} series directas · {indirect[group]||0} indirectas</span><span className="muted">Última sesión en el periodo: {latest?dateLabel(latest.date):'—'}</span>{prefs.muscleGoals?.[group]>0&&<span className="muted">Objetivo semanal · {prefs.muscleGoals[group]} series</span>}{scoped.slice().sort((a,b)=>(store.analytics?.exercises[b.id]?.length||0)-(store.analytics?.exercises[a.id]?.length||0)).slice(0,5).map(ex=><button className="list-row" key={ex.id} onClick={()=>go('progreso/'+ex.id)}><span>{ex.name}</span><small>{store.analytics?.exercises[ex.id]?.length||0} sesiones</small></button>)}</div></div></section>
+ return <section className="panel page-panel"><h2>Mapa muscular</h2><p className="muted" style={{marginBottom:12}}>El color de cada zona sigue la paleta de rangos según tus series directas por grupo. Selecciona una zona para explorar su grupo.</p><div className="muscle-layout"><div className="anatomy-wrap"><div className="anatomy">{render('front')}{render('back')}</div><div className="muscle-legend" aria-hidden="true"><small>Menos series</small><span>{ranks.map(r=><i key={r[0]} style={{background:r[3]}}/>)}</span><small>Más series</small></div></div><div className="stack"><CustomSelect aria-label="Zona muscular" value={selected} onValueChange={setSelected} options={selectOptions(Object.keys(zones))}/><h3>{selected} · {group}</h3><span className="muted">{counts[group]||0} series directas · {indirect[group]||0} indirectas</span><span className="muted">Última sesión en el periodo: {latest?dateLabel(latest.date):'—'}</span>{prefs.muscleGoals?.[group]>0&&<span className="muted">Objetivo semanal · {prefs.muscleGoals[group]} series</span>}{scoped.slice().sort((a,b)=>(store.analytics?.exercises[b.id]?.length||0)-(store.analytics?.exercises[a.id]?.length||0)).slice(0,5).map(ex=><button className="list-row" key={ex.id} onClick={()=>go('progreso/'+ex.id)}><span>{ex.name}</span><small>{store.analytics?.exercises[ex.id]?.length||0} sesiones</small></button>)}</div></div></section>
 }
 export default function Progress({page,id}:{page:string,id?:string}){
  const {store,exercises,prefs,go,openWorkout}=useApp()
@@ -102,7 +127,7 @@ export default function Progress({page,id}:{page:string,id?:string}){
  return <>
   <PageTitle title={recordMode?'Récords personales':ex?.name||'Progreso'} description={recordMode?'Marcas calculadas a partir de tus series guardadas.':ex?ex.group+' · '+ex.equipment:'Consulta tu rendimiento, frecuencia y distribución muscular.'} action={ex&&<button className="button secondary" onClick={()=>go('progreso')}>Progreso global</button>}/>
   <div className="period-chips" role="group" aria-label="Periodo rápido">{[['7','7 d'],['30','30 d'],['90','3 m'],['365','1 año'],['all','Todo']].map(([value,label])=><button key={value} type="button" className="chip" aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}</div>
-  <div className="toolbar"><CustomSelect aria-label="Periodo" value={period} onValueChange={setPeriod} options={Object.entries({'7':'Últimos 7 días','30':'Últimos 30 días','90':'Últimos 90 días','183':'Últimos 6 meses','365':'Último año',all:'Historial completo',custom:'Intervalo personalizado'}).map(([v,label])=>({value:String(v),label:String(label)}))}/>{period==='custom'&&<><input aria-label="Desde" type="date" value={custom.from} onChange={e=>setCustom({...custom,from:e.target.value})}/><input aria-label="Hasta" type="date" value={custom.to} onChange={e=>setCustom({...custom,to:e.target.value})}/></>}
+  <div className="toolbar progress-filters"><CustomSelect aria-label="Periodo" value={period} onValueChange={setPeriod} options={Object.entries({'7':'Últimos 7 días','30':'Últimos 30 días','90':'Últimos 90 días','183':'Últimos 6 meses','365':'Último año',all:'Historial completo',custom:'Intervalo personalizado'}).map(([v,label])=>({value:String(v),label:String(label)}))}/>{period==='custom'&&<><input aria-label="Desde" type="date" value={custom.from} onChange={e=>setCustom({...custom,from:e.target.value})}/><input aria-label="Hasta" type="date" value={custom.to} onChange={e=>setCustom({...custom,to:e.target.value})}/></>}
   {!recordMode&&<CustomSelect aria-label="Ver ejercicio" value={id||''} onValueChange={next=>go('progreso'+(next?'/'+next:''))} options={[{value:"",label:"Todos los ejercicios"}, ...exercises.map(e=>({value:String(e.id),label:String(e.name)}))]}/>}</div>
   {recordMode?<section className="panel page-panel"><div className="toolbar"><input type="search" aria-label="Buscar récords" placeholder="Buscar por ejercicio" value={query} onChange={e=>setQuery(e.target.value)}/><CustomSelect aria-label="Tipo de récord" value={metric} onValueChange={setMetric} options={['all','Carga','Repeticiones','Volumen','1RM estimado','Duración','Distancia','Menor asistencia'].map(v=>({value:String(v),label:String(v==='all'?'Todos los récords':v)}))}/></div>{records.length?<div className="stack">{records.slice(0,recordLimit).map((r:Data,i:number)=><button className="list-row" key={i} onClick={()=>openWorkout(r.workout)}><Trophy size={17}/><span><b>{r.name}</b><small>{r.type} · {dateLabel(r.date)}</small></span><b>{num(r.value,2)}</b></button>)}{records.length>recordLimit&&<button className="button secondary" onClick={()=>setRecordLimit(recordLimit+40)}>Ver más récords</button>}</div>:<Empty icon={Trophy} title="Sin récords en este periodo">Las marcas aparecerán al finalizar entrenamientos con series compatibles.</Empty>}</section>:ex?<>
    <section className="panel page-panel"><div className="card-header"><div className="tile-title"><Sport exercise={ex}/><div><h2>Historial de rendimiento</h2><p>{points.length} sesiones{change!==null?' · Cambio de carga '+num(change,1)+' %':''}{points.length?' · Última sesión '+dateLabel(points.at(-1).date):''}</p></div></div><CustomSelect aria-label="Métrica del gráfico" value={chart} onValueChange={setChart} options={Object.entries({...chartFields,both:'Comparación entre lados'}).map(([k,v])=>({value:String(k),label:String(v)}))}/></div>
