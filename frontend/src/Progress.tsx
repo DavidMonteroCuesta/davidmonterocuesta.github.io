@@ -7,7 +7,7 @@ import './polish/progress-periodo.css'
 import './polish/progress-resumen.css'
 import {useState} from 'react'
 import {Activity,ChartNoAxesCombined,Dumbbell,Layers,Repeat,Search,Trophy,Weight} from 'lucide-react'
-import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
+import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Data,Empty,fallback,dateLabel,localDate,num,PageTitle,shift,Sport,useApp,fold} from './core'
 
 export function Chart({rows,fields,select}:{rows:Data[],fields:Record<string,string>,select?:(id:string)=>void}){
@@ -17,6 +17,15 @@ export function Chart({rows,fields,select}:{rows:Data[],fields:Record<string,str
   <Tooltip labelFormatter={dateLabel} contentStyle={{background:'var(--panel)',borderColor:'var(--line)',borderRadius:8}}/>
   {Object.entries(fields).map(([field,label],index)=><Line key={field} dataKey={field} name={label} type="monotone" stroke={index===0?'var(--lime)':'#83bafb'} strokeWidth={2} dot={{r:3}} activeDot={{r:6,onClick:(_event:any,payload:any)=>select?.(payload.payload?.id)}} connectNulls isAnimationActive={false}/>)}
  </LineChart></ResponsiveContainer>
+}
+export function VolumeArea({rows,label,select}:{rows:Data[],label:string,select?:(id:string)=>void}){
+ if(!rows.length)return <Empty icon={ChartNoAxesCombined} title="Sin datos en este periodo"/>
+ return <ResponsiveContainer width="100%" height={220}><AreaChart data={rows} margin={{top:10,right:8,bottom:0,left:0}}>
+  <defs><linearGradient id="progressVolumeArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--lime)" stopOpacity={.35}/><stop offset="100%" stopColor="var(--lime)" stopOpacity={0}/></linearGradient></defs>
+  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 5"/><XAxis dataKey="date" tickFormatter={dateLabel} minTickGap={24} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}}/><YAxis width={40} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}} tickFormatter={(v:number)=>v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':String(v)}/>
+  <Tooltip labelFormatter={dateLabel} contentStyle={{background:'var(--panel)',borderColor:'var(--line)',borderRadius:8}}/>
+  <Area type="monotone" dataKey="volume" name={label} stroke="var(--lime)" strokeWidth={2.5} fill="url(#progressVolumeArea)" dot={false} activeDot={{r:7,onClick:(_event:any,payload:any)=>select?.(payload.payload?.id)}} isAnimationActive={false}/>
+ </AreaChart></ResponsiveContainer>
 }
 const zones:Record<string,{group:string,front?:string,back?:string}> = {
  Pectorales:{group:'Pecho',front:'M49 49 67 43 75 54 74 77 51 73Z'},
@@ -107,7 +116,7 @@ export default function Progress({page,id}:{page:string,id?:string}){
     <article className="panel summary-hero"><span className="summary-icon" aria-hidden="true"><Dumbbell size={22}/></span><div><span className="muted">Entrenamientos</span><b className="stat-number">{sessions.length}</b></div><div className="summary-side"><span className="muted">Duración media</span><b>{sessions.length?num(sum('duration')/sessions.length/60,1)+' min':'—'}</b></div></article>
     <div className="summary-grid">{([['Volumen externo',num(weight(sum('volume')),1)+' '+weightUnit,Weight],['Series efectivas',sum('sets'),Layers],['Repeticiones',sum('reps'),Repeat]] as [string,string|number,any][]).map(([k,v,Icon])=><article className="panel summary-card" key={k}><header><Icon size={15} aria-hidden="true"/>{k}</header><b className="stat-number">{v}</b></article>)}</div>
    </section>
-   <section className="panel page-panel"><h2>Volumen por sesión</h2><Chart rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} fields={{volume:'Volumen ('+weightUnit+')'}} select={openWorkout}/></section><Anatomy sessions={sessions}/>
+   <section className="panel page-panel"><h2>Volumen por sesión</h2><VolumeArea rows={sessions.map((s:Data)=>({...s,volume:weight(s.volume)}))} label={'Volumen ('+weightUnit+')'} select={openWorkout}/></section><Anatomy sessions={sessions}/>
   </>}
  </>
 }
