@@ -1,0 +1,4 @@
+/* Tipografía: títulos equilibrados, párrafos sin viudas y ajuste de texto estable en iOS. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }

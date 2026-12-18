@@ -14,6 +14,7 @@ import {competitionLinks,competitionView,rankPath,rankView,type SectionLink} fro
 import './ascension/ascension.css'
 import './polish/touch.css'
 import './polish/forms.css'
+import './polish/type.css'
 
 const Dashboard=lazy(()=>import('./Dashboard'))
 const Library=lazy(()=>import('./Library'))
