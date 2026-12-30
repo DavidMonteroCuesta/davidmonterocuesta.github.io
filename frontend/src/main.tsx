@@ -256,9 +256,10 @@ function App(){
       </header>
       <main className="content">
        {rankStatus&&<div className="beyond-rank-status" role="status">{rankStatus}</div>}
-       {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-4')&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 4.0</button>}
        {page==='configuracion'&&cloudEnabled&&<button className="button secondary beyond-news" onClick={()=>setNews(true)}>Novedades de FORGE 4.0</button>}
-       <Suspense fallback={<div className="loading">Cargando…</div>}>{view}</Suspense>
+       <Suspense fallback={<div className="loading">Cargando…</div>}>{view}
+        {page===''&&cloudEnabled&&!localStorage.getItem('forge-news-4')&&<button className="button secondary beyond-news beyond-news-end" onClick={()=>setNews(true)}>Novedades de FORGE 4.0</button>}
+       </Suspense>
       </main>
     </div>
     {dock&&<ActiveDock row={active} open={()=>openWorkout(active.id)}/>}
