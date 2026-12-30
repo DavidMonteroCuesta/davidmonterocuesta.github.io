@@ -18,4 +18,5 @@ docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/te
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/olympus.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/beyond.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/ascension.sql
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/steps.sql
 echo 'PostgreSQL: migraciones y comprobaciones de aislamiento aprobadas'

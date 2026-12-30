@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react'
 import {Footprints} from 'lucide-react'
 import {stepsApi,StepDay} from './steps'
+import {rpc} from './services/supabase'
 import './polish/steps.css'
 
 const goal=8000
@@ -14,6 +15,13 @@ export default function StepsCard(){
   await stepsApi.start()
   const res=await stepsApi.getSteps({days:7})
   setDays(res.days);setState('ready')
+  // Best effort: upload the local totals and merge what the account already has (e.g. after reinstalling).
+  try{
+   await rpc('forge_steps_sync',{p_days:res.days.filter(d=>d.steps>0)})
+   const cloud:StepDay[]=await rpc('forge_steps_list',{p_days:7})
+   const best=new Map(cloud.map(d=>[d.date,d.steps]))
+   setDays(res.days.map(d=>({date:d.date,steps:Math.max(d.steps,best.get(d.date)||0)})))
+  }catch{/* offline or signed out: local data remains */}
  },[])
  useEffect(()=>{
   load().catch(()=>setState('unavailable'))
