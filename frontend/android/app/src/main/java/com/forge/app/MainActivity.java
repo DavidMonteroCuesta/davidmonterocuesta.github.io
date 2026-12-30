@@ -1,6 +1,7 @@
 package com.forge.app;
 
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.view.View;
 import androidx.activity.EdgeToEdge;
@@ -20,7 +21,8 @@ public class MainActivity extends BridgeActivity {
         // Keep the page below the status bar. The bottom inset and the keyboard are left to
         // Capacitor and to the CSS safe-area rules, which already handle them.
         View root = findViewById(android.R.id.content);
-        root.setBackgroundColor(Color.parseColor("#101211"));
+        // Window background: seen behind the bars whether Capacitor pads the window or we pad the content.
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor("#101211")));
         int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets i = insets.getInsets(bars);

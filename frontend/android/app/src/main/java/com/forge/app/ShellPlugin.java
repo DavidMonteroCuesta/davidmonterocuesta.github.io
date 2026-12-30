@@ -1,12 +1,13 @@
 package com.forge.app;
 
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Paints the area behind the status bar with the background of the active FORGE theme. */
+/** Paints the area behind the system bars with the background of the active FORGE theme. */
 @CapacitorPlugin(name = "Shell")
 public class ShellPlugin extends Plugin {
     @PluginMethod
@@ -19,7 +20,7 @@ public class ShellPlugin extends Plugin {
             return;
         }
         getActivity().runOnUiThread(() -> {
-            getActivity().findViewById(android.R.id.content).setBackgroundColor(color);
+            getActivity().getWindow().setBackgroundDrawable(new ColorDrawable(color));
             call.resolve();
         });
     }
