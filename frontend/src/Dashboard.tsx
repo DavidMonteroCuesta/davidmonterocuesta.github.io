@@ -5,9 +5,11 @@ import {dayFocus,DayIcon} from './dayFocus'
 import './polish/day-focus.css'
 import './polish/week-focus.css'
 import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
+import StepsCard from './StepsCard'
+import {stepsSupported} from './steps'
 import {api,Data,dateLabel,Empty,fallback,localDate,Modal,num,Row,shift,useAction,useApp} from './core'
 
-const moduleLabels:Record<string,string>={stats:'Estadísticas',volume:'Volumen de entrenamiento',next:'Próxima rutina',recent:'Actividad reciente',records:'Récords recientes',muscles:'Distribución muscular',goals:'Objetivos',weight:'Evolución del peso',trend:'Comparación entre periodos',improvement:'Progreso por ejercicio',community:'Comunidad',favorites:'Favoritos'}
+const moduleLabels:Record<string,string>={stats:'Estadísticas',volume:'Volumen de entrenamiento',next:'Próxima rutina',recent:'Actividad reciente',records:'Récords recientes',muscles:'Distribución muscular',goals:'Objetivos',weight:'Evolución del peso',trend:'Comparación entre periodos',improvement:'Progreso por ejercicio',community:'Comunidad',favorites:'Favoritos',...(stepsSupported()?{steps:'Pasos'}:{})}
 const keys=Object.keys(moduleLabels)
 const total=(rows:Data[],field:string)=>rows.reduce((sum,row)=>sum+(row[field]||0),0)
 export default function Dashboard(){
@@ -62,6 +64,7 @@ export default function Dashboard(){
  let cursor=streakDays.has(today)?today:shift(today,-1)
  while(streakDays.has(cursor)){streak++;cursor=shift(cursor,-1)}
  const components:Record<string,React.ReactNode>={
+  steps:stepsSupported()?<StepsCard/>:null,
   stats:<div className="stat-grid">{stats.map(({label,value,suffix,icon:Icon,detail,color})=><button type="button" className="stat panel" onClick={()=>go(label==='Peso corporal'?'evolucion':'progreso')} key={label}><div className="stat-top"><span className={'stat-icon '+color}><Icon size={18}/></span><ArrowRight size={15} className="stat-arrow"/></div><span className="stat-label">{label}</span><div className="stat-number">{value} <small>{suffix}</small></div><div className="stat-detail">{detail}</div></button>)}</div>,
   volume:<section className="panel dashboard-panel volume-card"><div className="card-header"><div><h2>Volumen de entrenamiento</h2><p>Carga externa acumulada por día</p></div><CustomSelect aria-label="Periodo de volumen" value={range} onValueChange={setRange} options={[{value:"7",label:"Últimos 7 días"}, {value:"30",label:"Últimos 30 días"}]}/></div><div className="chart-wrap">
     <ResponsiveContainer width="100%" height={194}><AreaChart data={data} margin={{top:12,right:10,bottom:0,left:0}}><defs><linearGradient id="dashboardArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--lime)" stopOpacity={.3}/><stop offset="100%" stopColor="var(--lime)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--line)" strokeDasharray="4 5" vertical={false}/><XAxis dataKey={range==='7'?'label':'date'} minTickGap={23} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}}/><YAxis width={62} tickLine={false} axisLine={false} tick={{fill:'var(--muted)',fontSize:11}} domain={[0,data.some(d=>d.volume)?'auto':1000]} tickCount={5} tickFormatter={v=>weightText(v)+' '+unit}/>{data.some(d=>d.volume)&&<Tooltip contentStyle={{background:'var(--panel)',borderColor:'var(--line)',borderRadius:8}} formatter={(v:number)=>[weightText(v)+' '+unit,'Volumen']}/>}<Area type="monotone" dataKey="volume" stroke="var(--lime)" strokeWidth={2} fill="url(#dashboardArea)" isAnimationActive={false}/></AreaChart></ResponsiveContainer>

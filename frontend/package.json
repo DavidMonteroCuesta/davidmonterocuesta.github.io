@@ -6,13 +6,16 @@
   "scripts": {
     "test": "playwright test",
     "build": "tsc --noEmit && vite build && node scripts/pwa.mjs",
-    "dev": "vite --host 0.0.0.0"
+    "dev": "vite --host 0.0.0.0",
+    "android:sync": "npm run build && cap sync android"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@supabase/supabase-js": "^2.120.0",
     "fflate": "^0.8.3",
     "lucide-react": "^1.88.0",
@@ -21,6 +24,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
