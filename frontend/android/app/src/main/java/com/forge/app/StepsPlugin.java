@@ -1,34 +1,45 @@
 package com.forge.app;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 @CapacitorPlugin(
     name = "Steps",
-    permissions = { @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }) }
+    permissions = {
+        @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }),
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+    }
 )
 public class StepsPlugin extends Plugin {
 
-    private boolean granted() {
-        // Below Android 10 the permission does not exist and is implicitly granted.
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || getPermissionState("activity") == PermissionState.GRANTED;
-    }
-
     private JSObject status() {
         Context c = getContext();
+        PowerManager power = c.getSystemService(PowerManager.class);
         JSObject o = new JSObject();
         o.put("available", StepsSampler.available(c));
-        o.put("granted", granted());
+        o.put("granted", StepsService.permitted(c));
+        o.put("batteryExempt", power.isIgnoringBatteryOptimizations(c.getPackageName()));
+        o.put("xiaomi", "xiaomi".equalsIgnoreCase(Build.MANUFACTURER));
+        o.put("restored", new StepsStore(c).restored());
         return o;
     }
 
@@ -37,32 +48,27 @@ public class StepsPlugin extends Plugin {
         call.resolve(status());
     }
 
-    /** Asks for the permission if needed, then schedules background sampling and takes a first reading. */
+    /** Asks for the permissions if needed and starts counting. */
     @PluginMethod
     public void start(PluginCall call) {
-        if (!StepsSampler.available(getContext())) {
-            call.resolve(status());
+        if (!StepsSampler.available(getContext()) || StepsService.permitted(getContext())) {
+            begin(call);
             return;
         }
-        if (!granted()) {
-            requestPermissionForAlias("activity", call, "afterPermission");
-            return;
-        }
-        begin(call);
+        String[] aliases = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ? new String[] { "activity", "notifications" }
+            : new String[] { "activity" };
+        requestPermissionForAliases(aliases, call, "afterPermission");
     }
 
     @PermissionCallback
     private void afterPermission(PluginCall call) {
-        if (granted()) begin(call);
-        else call.resolve(status());
+        begin(call);
     }
 
     private void begin(PluginCall call) {
-        StepsWorker.schedule(getContext());
-        new Thread(() -> {
-            StepsSampler.sample(getContext());
-            call.resolve(status());
-        }).start();
+        StepsService.start(getContext());
+        call.resolve(status());
     }
 
     @PluginMethod
@@ -70,10 +76,9 @@ public class StepsPlugin extends Plugin {
         int days = Math.max(1, Math.min(60, call.getInt("days", 7)));
         Context c = getContext();
         new Thread(() -> {
-            if (granted()) StepsSampler.sample(c);
-            StepsStore store = new StepsStore(c);
+            if (StepsService.permitted(c)) StepsSampler.sample(c);
             JSArray arr = new JSArray();
-            for (Object[] row : store.history(days)) {
+            for (Object[] row : new StepsStore(c).history(days)) {
                 JSObject o = new JSObject();
                 o.put("date", (String) row[0]);
                 o.put("steps", (Long) row[1]);
@@ -81,8 +86,41 @@ public class StepsPlugin extends Plugin {
             }
             JSObject res = new JSObject();
             res.put("days", arr);
-            res.put("tracking", store.hasBaseline());
             call.resolve(res);
         }).start();
+    }
+
+    @PluginMethod
+    public void restore(PluginCall call) {
+        List<Object[]> days = new ArrayList<>();
+        try {
+            for (Object item : call.getArray("days", new JSArray()).toList()) {
+                JSONObject day = (JSONObject) item;
+                days.add(new Object[] { day.getString("date"), Math.max(0L, day.getLong("steps")) });
+            }
+        } catch (JSONException | ClassCastException e) {
+            call.reject("Invalid days");
+            return;
+        }
+        new StepsStore(getContext()).restore(days);
+        call.resolve();
+    }
+
+    /** Opens the system screen named by {@code target}: battery, autostart or app. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        String target = call.getString("target", "app");
+        Uri self = Uri.parse("package:" + getContext().getPackageName());
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self);
+        Intent intent = details;
+        if ("battery".equals(target)) intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self);
+        if ("autostart".equals(target)) intent = new Intent().setComponent(new ComponentName(
+            "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"));
+        try {
+            getActivity().startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            getActivity().startActivity(details);
+        }
+        call.resolve();
     }
 }

@@ -5,6 +5,8 @@ on:
     branches: ['feat/android-**']
   pull_request:
     paths: ['frontend/android/**', 'frontend/capacitor.config.ts', 'frontend/src/steps.ts']
+permissions:
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -28,9 +30,31 @@ jobs:
           echo "$KS" | base64 -d > ~/.android/debug.keystore
         env:
           KS: ${{ secrets.FORGE_DEBUG_KEYSTORE_B64 }}
-      - run: ./gradlew assembleDebug
+      - run: ./gradlew testDebugUnitTest assembleDebug
         working-directory: frontend/android
       - uses: actions/upload-artifact@v4
         with:
           name: forge-debug-apk
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: forge-debug-apk }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: sh tests/android-smoke.sh app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-smoke, path: smoke }

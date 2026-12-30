@@ -1,5 +1,6 @@
 package com.forge.app;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import androidx.activity.EdgeToEdge;
@@ -13,15 +14,25 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(StepsPlugin.class);
+        registerPlugin(ShellPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        // Keep the web content below the status bar and above the navigation bar/keyboard.
+        // Keep the page below the status bar. The bottom inset and the keyboard are left to
+        // Capacitor and to the CSS safe-area rules, which already handle them.
         View root = findViewById(android.R.id.content);
+        root.setBackgroundColor(Color.parseColor("#101211"));
+        int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
-            return WindowInsetsCompat.CONSUMED;
+            Insets i = insets.getInsets(bars);
+            v.setPadding(i.left, i.top, i.right, 0);
+            // Zeroed instead of CONSUMED: the WebView needs updates to recalculate its safe areas.
+            return new WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.of(0, 0, 0, i.bottom)).build();
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        StepsService.start(this);
     }
 }

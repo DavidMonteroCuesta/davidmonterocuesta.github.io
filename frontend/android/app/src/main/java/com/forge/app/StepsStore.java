@@ -2,39 +2,63 @@ package com.forge.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.provider.Settings;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Local per-day step totals. The hardware counter is cumulative since boot, so we store deltas. */
+/** Local per-day step totals, fed with readings of the cumulative hardware counter. */
 final class StepsStore {
     private static final String FILE = "forge_steps";
     private static final String LAST_RAW = "last_raw";
+    private static final String LAST_BOOT = "last_boot";
+    private static final String RESTORED = "restored";
     private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
+    // The service, the worker and the plugin use different instances: lock on the class.
+    private static final Object LOCK = new Object();
 
     private final SharedPreferences prefs;
+    private final int boot;
 
     StepsStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        boot = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
     }
 
     static String today() {
         return LocalDate.now(ZONE).toString();
     }
 
-    /** Registers a cumulative counter reading and credits the delta to today. */
-    synchronized void record(long raw) {
-        long last = prefs.getLong(LAST_RAW, -1);
-        long delta;
-        if (last < 0) delta = 0;            // first reading: just set the baseline
-        else if (raw >= last) delta = raw - last;
-        else delta = raw;                   // reboot reset the counter
-        SharedPreferences.Editor edit = prefs.edit().putLong(LAST_RAW, raw);
-        if (delta > 0) {
-            String key = "d_" + today();
-            edit.putLong(key, prefs.getLong(key, 0) + delta);
+    /** Registers a cumulative counter reading and credits the new steps to today. */
+    void record(long raw) {
+        synchronized (LOCK) {
+            long last = prefs.getLong(LAST_RAW, -1);
+            int lastBoot = prefs.getInt(LAST_BOOT, boot);
+            if (StepsMath.stale(last, lastBoot, raw, boot)) return;
+            long delta = StepsMath.delta(last, lastBoot, raw, boot);
+            SharedPreferences.Editor edit = prefs.edit().putLong(LAST_RAW, raw).putInt(LAST_BOOT, boot);
+            if (delta > 0) add(edit, today(), delta);
+            edit.apply();
         }
-        edit.apply();
+    }
+
+    /** Adds the account's totals once per install, so reinstalling does not restart the count. */
+    void restore(List<Object[]> days) {
+        synchronized (LOCK) {
+            if (restored()) return;
+            SharedPreferences.Editor edit = prefs.edit().putBoolean(RESTORED, true);
+            for (Object[] day : days) add(edit, (String) day[0], (Long) day[1]);
+            edit.apply();
+        }
+    }
+
+    boolean restored() {
+        return prefs.getBoolean(RESTORED, false);
+    }
+
+    private void add(SharedPreferences.Editor edit, String date, long steps) {
+        edit.putLong("d_" + date, steps(date) + steps);
     }
 
     long steps(String date) {
@@ -42,17 +66,13 @@ final class StepsStore {
     }
 
     /** Totals for the last {@code days} days, oldest first, as [date, steps] pairs. */
-    java.util.List<Object[]> history(int days) {
-        java.util.List<Object[]> out = new java.util.ArrayList<>();
+    List<Object[]> history(int days) {
+        List<Object[]> out = new ArrayList<>();
         LocalDate now = LocalDate.now(ZONE);
         for (int i = days - 1; i >= 0; i--) {
             String d = now.minusDays(i).toString();
             out.add(new Object[] { d, steps(d) });
         }
         return out;
-    }
-
-    boolean hasBaseline() {
-        return prefs.getLong(LAST_RAW, -1) >= 0;
     }
 }

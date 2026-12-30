@@ -1,3 +1,4 @@
+import {syncSystemBars} from './nativeShell'
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,Bell,CalendarDays,ChartNoAxesCombined,ChevronDown,ChevronRight,ClipboardList,Dumbbell,Flame,House,LogIn,Menu,PanelLeftClose,PanelLeftOpen,Plus,Settings,Target,Trophy,UserRound,WifiOff,X,Zap} from 'lucide-react'
@@ -150,7 +151,7 @@ function App(){
    return()=>{window.removeEventListener('popstate',onPop);window.removeEventListener('online',onNetwork);window.removeEventListener('offline',onNetwork)}
  },[identify,notify])
  useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(''),5500);return()=>clearTimeout(timer)},[toast])
- useEffect(()=>{document.documentElement.dataset.theme=prefs.theme;document.documentElement.style.setProperty('--lime',prefs.accent)},[prefs.theme,prefs.accent])
+ useEffect(()=>{document.documentElement.dataset.theme=prefs.theme;document.documentElement.style.setProperty('--lime',prefs.accent);syncSystemBars(prefs.theme)},[prefs.theme,prefs.accent])
  const authorize=()=>{if(user)return true;setAuth(true);return false}
  async function save(kind:string,data:Data,row?:Row,refresh=true,operation?:string){
    if(!authorize())throw new ApiError(401,'Inicia sesión para guardar tus datos')

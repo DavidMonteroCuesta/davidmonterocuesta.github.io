@@ -20,7 +20,9 @@ public class StepsWorker extends Worker {
 
     @NonNull @Override
     public Result doWork() {
+        // Also revives the service if the system killed it.
         StepsSampler.sample(getApplicationContext());
+        StepsService.start(getApplicationContext());
         return Result.success();
     }
 
